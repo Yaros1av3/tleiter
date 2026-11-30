@@ -47,7 +47,7 @@ export default function Sheet({
       setClosing(false);
       setDragY(0);
       onClose();
-    }, 230);
+    }, 340);
   }
 
   function down(e: React.PointerEvent) {
@@ -75,7 +75,7 @@ export default function Sheet({
   return createPortal(
     <div
       className="sheet-backdrop fixed inset-0 z-[120] bg-[#1b2431]/40 backdrop-blur-sm"
-      style={{ opacity: closing ? 0 : 1 - Math.min(dragY / 500, 0.6), transition: closing ? "opacity 230ms" : undefined }}
+      style={{ opacity: closing ? 0 : 1 - Math.min(dragY / 500, 0.6), transition: closing ? "opacity 340ms" : undefined }}
       onClick={close}
     >
       <div
@@ -83,7 +83,7 @@ export default function Sheet({
         style={{
           maxWidth,
           transform: closing ? "translateY(105%)" : dragY ? `translateY(${dragY}px)` : undefined,
-          transition: closing ? "transform 230ms ease-in" : dragging ? "none" : "transform 320ms var(--ease-spring)",
+          transition: closing ? "transform 340ms ease-in" : dragging ? "none" : "transform 460ms var(--ease-spring)",
         }}
         onClick={(e) => e.stopPropagation()}
       >

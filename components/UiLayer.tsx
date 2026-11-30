@@ -50,31 +50,11 @@ function Splash() {
   );
 }
 
-/* ---------- лёгкая вибрация при нажатии (Android) ---------- */
-function useHaptics() {
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let last = 0;
-    const onDown = (e: PointerEvent) => {
-      const el = (e.target as HTMLElement | null)?.closest("button, a[class*='rounded']") as HTMLButtonElement | null;
-      if (!el || el.disabled) return;
-      const now = Date.now();
-      if (now - last < 60) return;
-      last = now;
-      navigator.vibrate(8);
-    };
-    document.addEventListener("pointerdown", onDown, { passive: true });
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, []);
-}
-
 export default function UiLayer() {
   const { toasts, confirm } = useSyncExternalStore(subscribe, getState, getServerState);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
-  useHaptics();
 
   useEffect(() => {
     if (!confirm) return;
