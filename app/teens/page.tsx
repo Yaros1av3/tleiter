@@ -150,27 +150,6 @@ function ContactRow({
   );
 }
 
-/* День рождения сегодня? (29 февраля в невисокосный год считаем 28 февраля) */
-function isBirthdayToday(birth: string | null | undefined) {
-  if (!birth) return false;
-  const [, m, d] = birth.split("-").map(Number);
-  const now = new Date();
-  const y = now.getFullYear();
-  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  if (m === 2 && d === 29 && !leap) return now.getMonth() === 1 && now.getDate() === 28;
-  return m === now.getMonth() + 1 && d === now.getDate();
-}
-
-/* Ссылка WhatsApp с готовым поздравлением на языке подростка */
-function birthdayWhatsAppHref(teen: { first_name: string; phone: string | null; languages?: string[] | null }) {
-  if (!teen.phone) return null;
-  const ru = (teen.languages ?? []).length > 0 && !(teen.languages ?? []).includes("de");
-  const text = ru
-    ? `${teen.first_name}, с днём рождения! Желаем тебе Божьего благословения, радости и мира. Мы рады, что ты с нами!`
-    : `${teen.first_name}, alles Gute zum Geburtstag! Wir wünschen dir Gottes Segen, Freude und Frieden. Schön, dass du bei uns bist!`;
-  return `${toWhatsAppHref(teen.phone)}?text=${encodeURIComponent(text)}`;
-}
-
 /* Мероприятия, на которые подросток записывался через формы, и была ли явка */
 type TeenEvent = {
   attendance: "registered" | "came" | "absent";
@@ -2385,18 +2364,6 @@ export default function TeensPage() {
                 )}
               </p>
             </div>
-
-            {isBirthdayToday(selectedTeen.birth_date) && birthdayWhatsAppHref(selectedTeen) && (
-              <a
-                href={birthdayWhatsAppHref(selectedTeen) ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#25d366] text-[14px] font-bold text-white active:scale-[0.98]"
-              >
-                <MessageCircle size={18} />
-                {isRu ? "Поздравить с днём рождения в WhatsApp" : "Per WhatsApp zum Geburtstag gratulieren"}
-              </a>
-            )}
 
             <ContactRow
               label={isRu ? "Телефон подростка" : "Telefon Teenager"}

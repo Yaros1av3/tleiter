@@ -133,7 +133,7 @@ async function build(
       const age = Number(p.age);
       return {
         title: "TLight — день рождения",
-        body: `Сегодня день рождения у ${name || "подростка"}${age > 0 && age < 60 ? ` (${age})` : ""}. Поздравь, ему будет приятно!`,
+        body: `Сегодня день рождения у ${name || "подростка"}${age > 0 && age < 60 ? ` (${age})` : ""}. Поздравь, ${str(p.gender) === "female" ? "ей" : str(p.gender) === "male" ? "ему" : "ему или ей"} будет приятно!`,
         url: str(p.id) ? `/teens?teen=${str(p.id)}` : "/teens",
         audience: "all",
       };
