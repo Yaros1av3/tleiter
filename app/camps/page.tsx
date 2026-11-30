@@ -48,6 +48,8 @@ import CampGroups from "@/components/CampGroups";
 import CampMaterials from "@/components/CampMaterials";
 import CampCheckin from "@/components/CampCheckin";
 import CampAccess from "@/components/CampAccess";
+import { confirmDialog } from "@/lib/ui";
+import { SkeletonCards } from "@/components/Skeleton";
 import { useCampGuest } from "@/lib/useCampGuest";
 
 /* ===================== ТИПЫ ===================== */
@@ -587,7 +589,7 @@ export default function CampsPage() {
 
   async function deleteCamp() {
     if (!camp) return;
-    if (!window.confirm(t(`Удалить лагерь «${camp.title}» со всей командой и расписанием?`, `Camp „${camp.title}“ samt Team und Tagesplan löschen?`))) return;
+    if (!(await confirmDialog(t(`Удалить лагерь «${camp.title}» со всей командой и расписанием?`, `Camp „${camp.title}“ samt Team und Tagesplan löschen?`), { danger: true }))) return;
     const { error: e } = await supabase.from("camps").delete().eq("id", camp.id);
     if (e) {
       setError(e.message);
@@ -625,7 +627,7 @@ export default function CampsPage() {
   }
 
   async function deleteTeam(id: number) {
-    if (!campId || !window.confirm(t("Убрать человека из команды лагеря?", "Person aus dem Camp-Team entfernen?"))) return;
+    if (!campId || !(await confirmDialog(t("Убрать человека из команды лагеря?", "Person aus dem Camp-Team entfernen?"), { danger: true }))) return;
     await supabase.from("camp_team").delete().eq("id", id);
     setTeamForm(null);
     await loadDetails(campId);
@@ -659,7 +661,7 @@ export default function CampsPage() {
   }
 
   async function deleteItem(id: number) {
-    if (!campId || !window.confirm(t("Удалить этот пункт расписания?", "Diesen Programmpunkt löschen?"))) return;
+    if (!campId || !(await confirmDialog(t("Удалить этот пункт расписания?", "Diesen Programmpunkt löschen?"), { danger: true }))) return;
     await supabase.from("camp_schedule").delete().eq("id", id);
     setItemForm(null);
     await loadDetails(campId);
@@ -731,7 +733,7 @@ export default function CampsPage() {
             <ChevronLeft size={20} />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">T-Camp</h1>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">T-Camps</h1>
             <p className="text-[13px] text-[#8a8678]">{t("Подготовка подросткового лагеря", "Vorbereitung des Teen-Camps")}</p>
           </div>
           {canManage && !isGuest && (
@@ -755,8 +757,8 @@ export default function CampsPage() {
         )}
 
         {loading ? (
-          <div className="mt-10 flex justify-center">
-            <Loader2 className="animate-spin text-[#8a8678]" />
+          <div className="mt-6">
+            <SkeletonCards count={4} />
           </div>
         ) : camps.length === 0 ? (
           <div className="mt-8">

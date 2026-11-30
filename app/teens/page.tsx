@@ -24,6 +24,9 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/components/LanguageProvider";
 import TeensFeedbackAdmin from "@/components/TeensFeedbackAdmin";
+import InitialsAvatar from "@/components/InitialsAvatar";
+import Sheet from "@/components/Sheet";
+import { SkeletonList } from "@/components/Skeleton";
 
 type Gender = "male" | "female";
 type TeenLanguage = "de" | "ru";
@@ -1931,10 +1934,8 @@ export default function TeensPage() {
 
             <section className="overflow-hidden rounded-[22px] bg-white">
               {loading ? (
-                <div className="flex min-h-[220px] items-center justify-center text-xs text-neutral-400">
-                  {isRu
-                    ? "Загрузка..."
-                    : "Wird geladen..."}
+                <div className="p-3">
+                  <SkeletonList rows={6} />
                 </div>
               ) : mainTeenList.length ===
                 0 ? (
@@ -1982,21 +1983,7 @@ export default function TeensPage() {
                           }
                           className="flex w-full items-center gap-3 p-4 text-left transition active:bg-neutral-50"
                         >
-                          <div
-                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                              teen.gender ===
-                              "female"
-                                ? "bg-pink-100 text-pink-600"
-                                : teen.gender ===
-                                  "male"
-                                ? "bg-sky-100 text-sky-600"
-                                : "bg-neutral-100 text-neutral-500"
-                            }`}
-                          >
-                            {teen.first_name
-                              .charAt(0)
-                              .toUpperCase()}
-                          </div>
+                          <InitialsAvatar first={teen.first_name} last={teen.last_name} size={44} />
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
@@ -2216,11 +2203,7 @@ export default function TeensPage() {
                           }
                           className="flex w-full items-center gap-3 p-4 text-left transition active:bg-neutral-50"
                         >
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
-                            {teen.first_name
-                              .charAt(0)
-                              .toUpperCase()}
-                          </div>
+                          <InitialsAvatar first={teen.first_name} last={teen.last_name} size={44} />
 
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-bold">
@@ -2266,27 +2249,11 @@ export default function TeensPage() {
       {/* DETAIL SHEET */}
 
       {selectedTeen && (
-        <div
-          className="fixed inset-0 z-[80] bg-black/30 backdrop-blur-sm"
-          onClick={() =>
-            setSelectedTeen(null)
-          }
-        >
-          <div
-            className="absolute bottom-0 left-0 right-0 mx-auto max-h-[88vh] w-full max-w-[760px] overflow-y-auto rounded-t-[28px] bg-white p-5 pb-8 shadow-2xl sm:bottom-4 sm:rounded-[28px]"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-neutral-200" />
-
+        <Sheet open onClose={() => setSelectedTeen(null)}>
+          <div className="pt-1">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100 text-lg font-bold text-neutral-500">
-                  {selectedTeen.first_name
-                    .charAt(0)
-                    .toUpperCase()}
-                </div>
+                <InitialsAvatar first={selectedTeen.first_name} last={selectedTeen.last_name} size={60} />
 
                 <div>
                   <h2 className="text-lg font-bold tracking-tight">
@@ -2598,7 +2565,7 @@ export default function TeensPage() {
                 : "Bearbeiten"}
             </button>
           </div>
-        </div>
+        </Sheet>
       )}
 
       {/* CREATE / EDIT MODAL */}

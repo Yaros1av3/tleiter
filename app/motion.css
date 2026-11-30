@@ -1,0 +1,142 @@
+/* =====================================================================
+   TLight: общая анимационная система
+   Все значения времени собраны здесь. Чтобы сделать темп быстрее или
+   спокойнее, поменяйте числа в блоке :root ниже.
+   ===================================================================== */
+:root {
+  --page-in: 240ms;          /* появление страницы */
+  --stagger-step: 60ms;      /* задержка между карточками в списке, мс */
+  --stagger-dur: 400ms;      /* длительность появления одной карточки */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+}
+
+/* ---------- переход между страницами ---------- */
+@keyframes pt-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+.pt-page {
+  animation: pt-in var(--page-in) var(--ease-out) backwards;
+}
+
+/* ---------- карточки появляются по очереди ---------- */
+@keyframes pt-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+.stagger > *,
+.pt-page :is(.grid, [class*="space-y-"]) > :not([class*="animate"]):not([class*="tp-"]):not(.no-stagger):not(.sk) {
+  animation: pt-rise var(--stagger-dur) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-step));
+}
+.stagger > :nth-child(1), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(1) { --i: 0; }
+.stagger > :nth-child(2), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(2) { --i: 1; }
+.stagger > :nth-child(3), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(3) { --i: 2; }
+.stagger > :nth-child(4), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(4) { --i: 3; }
+.stagger > :nth-child(5), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(5) { --i: 4; }
+.stagger > :nth-child(6), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(6) { --i: 5; }
+.stagger > :nth-child(7), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(7) { --i: 6; }
+.stagger > :nth-child(8), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(8) { --i: 7; }
+.stagger > :nth-child(9), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(9) { --i: 8; }
+.stagger > :nth-child(10), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(10) { --i: 9; }
+.stagger > :nth-child(n + 11), .pt-page :is(.grid, [class*="space-y-"]) > :nth-child(n + 11) { --i: 10; }
+
+/* ---------- нажатие на кнопки ---------- */
+.pt-page button,
+.pt-page a[class*="rounded"] {
+  transition: transform 140ms var(--ease-out), opacity 140ms;
+}
+.pt-page button:not(:disabled):active,
+.pt-page a[class*="rounded"]:active {
+  transform: scale(0.965);
+}
+
+/* ---------- скелетоны ---------- */
+@keyframes sk-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+.sk {
+  display: block;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #eee9d9 0%, #f8f5ea 45%, #eee9d9 90%);
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.6s linear infinite;
+}
+
+/* ---------- шторки ---------- */
+@keyframes sheet-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.sheet-backdrop { animation: sheet-backdrop-in 220ms ease-out both; }
+.sheet-panel { animation: sheet-up 420ms var(--ease-spring) backwards; }
+
+/* ---------- уведомления и подтверждение ---------- */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.94); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+.toast { animation: toast-in 360ms var(--ease-spring) both; }
+.toast.leaving { animation: toast-out 240ms ease-in both; }
+
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+@keyframes check-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.check-circle { animation: check-pop 420ms var(--ease-spring) 80ms both; }
+.check-path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: check-draw 380ms ease-out 260ms forwards;
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.92) translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.dialog-card { animation: dialog-in 280ms var(--ease-spring) both; }
+
+/* ---------- заставка с логотипом ---------- */
+@keyframes splash-logo {
+  0%   { opacity: 0; transform: scale(0.7) rotate(-6deg); }
+  55%  { opacity: 1; transform: scale(1.06) rotate(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes splash-text {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+@keyframes splash-glow {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.15); }
+}
+.splash { animation: splash-out 420ms ease-in 1250ms forwards; }
+.splash-logo { animation: splash-logo 700ms var(--ease-spring) 80ms both; }
+.splash-text { animation: splash-text 500ms var(--ease-out) 520ms both; }
+.splash-glow { animation: splash-glow 1.8s ease-in-out infinite; }
+
+/* ---------- кольцо аватара ---------- */
+.avatar-ring { transition: transform 200ms var(--ease-out); }
+
+/* ---------- уважаем «уменьшить движение» ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .pt-page,
+  .stagger > *,
+  .pt-page :is(.grid, [class*="space-y-"]) > *,
+  .sheet-backdrop, .sheet-panel, .toast, .dialog-card, .splash-logo, .splash-text, .splash-glow {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+  .sk { animation: none; }
+  .check-path { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .pt-page button:active, .pt-page a[class*="rounded"]:active { transform: none; }
+}

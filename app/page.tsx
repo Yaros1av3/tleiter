@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -285,6 +285,8 @@ export default function Home() {
   const [nextTrip, setNextTrip] = useState<NextTrip | null>(null);
   const [loading, setLoading] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [moreDrag, setMoreDrag] = useState(0);
+  const moreStartY = useRef<number | null>(null);
   const [menuOrder, setMenuOrder] = useState<string[]>([]);
   const [editMenu, setEditMenu] = useState(false);
   const [menuUserId, setMenuUserId] = useState<string | null>(null);
@@ -831,7 +833,7 @@ export default function Home() {
     },
     {
       href: "/camps",
-      label: "T-Camp",
+      label: "T-Camps",
       description: isRu
         ? "Подготовка подросткового лагеря"
         : "Vorbereitung des Teen-Camps",
@@ -1896,12 +1898,42 @@ export default function Home() {
                 : "Menü schließen"
             }
             onClick={() => setMoreOpen(false)}
-            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
+            className="sheet-backdrop fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
           />
 
-          <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-3">
+          <div
+            className="sheet-panel fixed inset-x-0 bottom-0 z-50 px-3 pb-3"
+            style={{
+              transform: moreDrag ? `translateY(${moreDrag}px)` : undefined,
+              transition: moreStartY.current === null ? "transform 300ms var(--ease-spring)" : "none",
+            }}
+          >
             <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] max-w-[430px] flex-col overflow-hidden rounded-[28px] border border-[#e2e5e8] bg-white shadow-[0_-12px_40px_rgba(17,24,32,0.16)]">
-              <div className="flex shrink-0 items-center justify-between border-b border-[#eceef0] px-5 py-4">
+              <div
+                className="flex shrink-0 touch-none items-center justify-between border-b border-[#eceef0] px-5 py-4"
+                onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest("button")) return;
+                  moreStartY.current = e.clientY;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (moreStartY.current === null) return;
+                  setMoreDrag(Math.max(0, e.clientY - moreStartY.current));
+                }}
+                onPointerUp={() => {
+                  if (moreStartY.current === null) return;
+                  moreStartY.current = null;
+                  if (moreDrag > 110) {
+                    setMoreOpen(false);
+                    setEditMenu(false);
+                  }
+                  setMoreDrag(0);
+                }}
+                onPointerCancel={() => {
+                  moreStartY.current = null;
+                  setMoreDrag(0);
+                }}
+              >
                 <div>
                   <p className="text-[18px] font-bold tracking-[-0.02em] text-[#111820]">
                     {isRu

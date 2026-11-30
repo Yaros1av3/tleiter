@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Link2, Loader2, UserX } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
+import { confirmDialog, toast } from "@/lib/ui";
 
 type Guest = { user_id: string; name: string; created_at: string };
 
@@ -54,17 +55,19 @@ export default function CampAccess({ campId, isRu }: { campId: number; isRu: boo
       await navigator.clipboard.writeText(link);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+      toast(t("Ссылка скопирована", "Link kopiert"));
     } catch {
       window.prompt(t("Скопируйте ссылку", "Link kopieren"), link);
     }
   }
 
   async function setLinkActive(next: boolean) {
-    if (!next && !confirm(t("Закрыть ссылку? Новые люди не смогут по ней войти. Те, кто уже вошёл, останутся.", "Link schließen? Neue Personen können sich nicht mehr anmelden. Wer schon drin ist, bleibt."))) return;
+    if (!next && !(await confirmDialog(t("Закрыть ссылку? Новые люди не смогут по ней войти. Те, кто уже вошёл, останутся.", "Link schließen? Neue Personen können sich nicht mehr anmelden. Wer schon drin ist, bleibt."), { danger: false }))) return;
     setBusy(true);
     try {
       await api("POST", "", { action: "set_active", camp_id: campId, active: next });
       await load();
+      toast(next ? t("Ссылка снова открыта", "Link wieder geöffnet") : t("Ссылка закрыта", "Link geschlossen"), next ? "success" : "info");
     } catch {
       setError(t("Не удалось изменить ссылку.", "Link konnte nicht geändert werden."));
     }
@@ -72,8 +75,9 @@ export default function CampAccess({ campId, isRu }: { campId: number; isRu: boo
   }
 
   async function removeGuest(g: Guest) {
-    if (!confirm(t(`Закрыть доступ для ${g.name}?`, `Zugang für ${g.name} entfernen?`))) return;
+    if (!(await confirmDialog(t(`Закрыть доступ для ${g.name}?`, `Zugang für ${g.name} entfernen?`), { danger: true }))) return;
     await api("POST", "", { action: "remove_guest", camp_id: campId, user_id: g.user_id });
+    toast(t("Доступ закрыт", "Zugang entfernt"), "info");
     load();
   }
 
