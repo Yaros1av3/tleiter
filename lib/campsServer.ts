@@ -26,7 +26,7 @@ async function guestCampsOf(sb: Admin, userId: string): Promise<number[] | null>
   return access.map((a) => Number(a.camp_id));
 }
 
-/* Кто вызывает админ-API лагеря: админ, служитель с правом «T-Camps» или гость лагеря */
+/* Кто вызывает админ-API лагеря: админ, служитель с правом «T-Camp» или гость лагеря */
 export async function getCampStaff(request: Request): Promise<CampStaff | null> {
   const r = await resolveUser(request);
   if (!r) return null;
@@ -50,7 +50,7 @@ export async function getCampStaff(request: Request): Promise<CampStaff | null> 
   return perms.includes("camps") ? { userId: user.id, guestCamps: null } : null;
 }
 
-/* Только админ или служитель с правом «T-Camps» (не гость): для ссылок-приглашений */
+/* Только админ или служитель с правом «T-Camp» (не гость): для ссылок-приглашений */
 export async function getCampManager(request: Request) {
   const s = await getCampStaff(request);
   return s && !s.guestCamps ? s : null;

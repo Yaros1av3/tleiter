@@ -79,7 +79,7 @@ export default function CampCheckin({ campId, campStart, price, canManage, isRu 
       supabase.from("camp_cabins").select("id, name").eq("camp_id", campId),
     ]);
     if (!res || !res.ok) {
-      setError(t("Не удалось загрузить. Проверь, что выполнен camps-4.sql и есть право T-Camps.", "Laden fehlgeschlagen. Ist camps-4.sql ausgeführt und das Recht T-Camps vorhanden?"));
+      setError(t("Не удалось загрузить. Проверь, что выполнен camps-4.sql и есть право T-Camp.", "Laden fehlgeschlagen. Ist camps-4.sql ausgeführt und das Recht T-Camp vorhanden?"));
       setLoading(false);
       return;
     }

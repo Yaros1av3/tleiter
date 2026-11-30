@@ -112,7 +112,7 @@ function JoinInner() {
           <Image src="/tlite-logo.png" alt="TLight" width={48} height={48} priority className="h-12 w-12 rounded-[14px]" />
           <div>
             <div className="text-[24px] font-extrabold leading-none tracking-[-0.03em]">TLight</div>
-            <div className="mt-1 text-[11px] font-semibold tracking-[0.05em] text-[#8a8678]">T-CAMPS</div>
+            <div className="mt-1 text-[11px] font-semibold tracking-[0.05em] text-[#8a8678]">T-CAMP</div>
           </div>
         </div>
 

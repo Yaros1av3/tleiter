@@ -106,7 +106,7 @@ export default function CampGroups({ campId, campStart, canManage, isRu }: { cam
       supabase.from("team_members").select("id, first_name, last_name"),
     ]);
     if (!regRes || !regRes.ok || gR.error || cR.error) {
-      setError(t("Не удалось загрузить. Проверь, что выполнен camps-3.sql и есть право T-Camps.", "Laden fehlgeschlagen. Ist camps-3.sql ausgeführt und das Recht T-Camps vorhanden?"));
+      setError(t("Не удалось загрузить. Проверь, что выполнен camps-3.sql и есть право T-Camp.", "Laden fehlgeschlagen. Ist camps-3.sql ausgeführt und das Recht T-Camp vorhanden?"));
       setLoading(false);
       return;
     }

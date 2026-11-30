@@ -11,7 +11,7 @@ const txt = (v: unknown, max: number) => {
   return s === "" ? null : s;
 };
 
-/* Настройки регистрации, документы и заявки лагеря (для служителей с правом «T-Camps») */
+/* Настройки регистрации, документы и заявки лагеря (для служителей с правом «T-Camp») */
 export async function GET(req: Request) {
   const staff = await getCampStaff(req);
   if (!staff) return NextResponse.json({ error: "forbidden" }, { status: 403 });

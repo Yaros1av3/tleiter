@@ -831,7 +831,7 @@ export default function Home() {
     },
     {
       href: "/camps",
-      label: "T-Camps",
+      label: "T-Camp",
       description: isRu
         ? "Подготовка подросткового лагеря"
         : "Vorbereitung des Teen-Camps",

@@ -31,6 +31,7 @@ type QueueRow = {
 const CATEGORY: Record<string, string> = {
   event: "event",
   event_upd: "event",
+  birthday: "birthday",
   idea: "idea",
   teen: "teen",
   trip: "trip",
@@ -124,6 +125,16 @@ async function build(
             ? `${title}: изменено терминов — ${n}`
             : [title, fmtDateTime(str(p.start_at))].filter(Boolean).join(" · "),
         url: "/calendar",
+        audience: "all",
+      };
+    }
+    case "birthday": {
+      const name = `${pick(p, ["first_name"])} ${pick(p, ["last_name"])}`.trim();
+      const age = Number(p.age);
+      return {
+        title: "TLight — день рождения",
+        body: `Сегодня день рождения у ${name || "подростка"}${age > 0 && age < 60 ? ` (${age})` : ""}. Поздравь, ему будет приятно!`,
+        url: str(p.id) ? `/teens?teen=${str(p.id)}` : "/teens",
         audience: "all",
       };
     }

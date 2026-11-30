@@ -24,8 +24,8 @@ export const PERMISSIONS: {
   },
   {
     key: "camps",
-    ru: "T-Camps",
-    de: "T-Camps",
+    ru: "T-Camp",
+    de: "T-Camp",
     descRu: "Создавать и менять лагерь: команда, обязанности и расписание",
     descDe: "Camp anlegen und ändern: Team, Aufgaben und Tagesplan",
   },

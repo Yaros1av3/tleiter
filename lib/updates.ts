@@ -28,16 +28,16 @@ export const UPDATES: UpdateEntry[] = [
     date: "2026-11-25",
     push: true,
     title: {
-      ru: "Новый раздел T-Camps и удобное меню",
-      de: "Neuer Bereich T-Camps und praktisches Menü",
+      ru: "Новый раздел T-Camp и удобное меню",
+      de: "Neuer Bereich T-Camp und praktisches Menü",
     },
     pushBody: {
-      ru: "В меню «Ещё» появился раздел T-Camps для подготовки лагеря. Загляни.",
-      de: "Im Menü „Mehr“ gibt es den neuen Bereich T-Camps für die Camp-Vorbereitung. Schau rein.",
+      ru: "В меню «Ещё» появился раздел T-Camp для подготовки лагеря. Загляни.",
+      de: "Im Menü „Mehr“ gibt es den neuen Bereich T-Camp für die Camp-Vorbereitung. Schau rein.",
     },
     items: [
       {
-        title: { ru: "T-Camps: подготовка лагеря", de: "T-Camps: Camp-Vorbereitung" },
+        title: { ru: "T-Camp: подготовка лагеря", de: "T-Camp: Camp-Vorbereitung" },
         text: {
           ru: "Команда лагеря и обязанности, расписание по часам, регистрация подростков по отдельной ссылке, отряды и домики, материалы (PDF, презентации, документы) и отметка о заезде: приехал, карта, деньги. Видят все служители.",
           de: "Camp-Team und Aufgaben, Tagesplan nach Uhrzeit, Anmeldung der Jugendlichen über einen eigenen Link, Gruppen und Hütten, Materialien (PDF, Präsentationen, Dokumente) und Anreise-Check: angekommen, Karte, Kasse. Alle Mitarbeiter können es sehen.",
@@ -46,8 +46,8 @@ export const UPDATES: UpdateEntry[] = [
       {
         title: { ru: "Меню под себя", de: "Menü nach Wunsch" },
         text: {
-          ru: "В меню «Ещё» нажми «Порядок» и поставь наверх разделы, которыми пользуешься чаще всего, в том числе T-Camps. Порядок виден только тебе.",
-          de: "Tippe im Menü „Mehr“ auf „Ordnen“ und setze die Bereiche, die du am häufigsten nutzt, nach oben, auch T-Camps. Die Reihenfolge sieht nur du.",
+          ru: "В меню «Ещё» нажми «Порядок» и поставь наверх разделы, которыми пользуешься чаще всего, в том числе T-Camp. Порядок виден только тебе.",
+          de: "Tippe im Menü „Mehr“ auf „Ordnen“ und setze die Bereiche, die du am häufigsten nutzt, nach oben, auch T-Camp. Die Reihenfolge sieht nur du.",
         },
       },
     ],

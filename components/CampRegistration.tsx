@@ -203,7 +203,7 @@ export default function CampRegistration({
   const load = useCallback(async () => {
     const { ok, data } = await api<{ settings?: Settings; documents?: Doc[]; registrations?: Reg[] }>("GET", `?camp_id=${campId}`);
     if (!ok) {
-      setError(t("Не удалось загрузить. Проверь, что выполнен camps-2.sql и есть право T-Camps.", "Laden fehlgeschlagen. Ist camps-2.sql ausgeführt und das Recht T-Camps vorhanden?"));
+      setError(t("Не удалось загрузить. Проверь, что выполнен camps-2.sql и есть право T-Camp.", "Laden fehlgeschlagen. Ist camps-2.sql ausgeführt und das Recht T-Camp vorhanden?"));
       setLoading(false);
       return;
     }
@@ -334,7 +334,7 @@ export default function CampRegistration({
   if (!canManage) {
     return (
       <div className="mt-4 rounded-[20px] border border-dashed border-[#e2dcc8] bg-white/60 px-6 py-10 text-center text-[14px] text-[#5b5a50]">
-        {t("Регистрация и данные подростков доступны организаторам лагеря. Право «T-Camps» даёт админ в разделе Команда → Роли.", "Anmeldung und Teen-Daten sind für die Camp-Organisatoren sichtbar. Das Recht „T-Camps“ vergibt der Admin unter Team → Rollen.")}
+        {t("Регистрация и данные подростков доступны организаторам лагеря. Право «T-Camp» даёт админ в разделе Команда → Роли.", "Anmeldung und Teen-Daten sind für die Camp-Organisatoren sichtbar. Das Recht „T-Camp“ vergibt der Admin unter Team → Rollen.")}
       </div>
     );
   }

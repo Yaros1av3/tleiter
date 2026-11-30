@@ -731,7 +731,7 @@ export default function CampsPage() {
             <ChevronLeft size={20} />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">T-Camps</h1>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">T-Camp</h1>
             <p className="text-[13px] text-[#8a8678]">{t("Подготовка подросткового лагеря", "Vorbereitung des Teen-Camps")}</p>
           </div>
           {canManage && !isGuest && (

@@ -128,7 +128,7 @@ function AuthGuardInner({
       }
 
       /*
-       * Гость лагеря (пришёл по ссылке-приглашению) видит только T-Camps и настройки.
+       * Гость лагеря (пришёл по ссылке-приглашению) видит только T-Camp и настройки.
        */
       const { data: isGuest } = await supabase.rpc("is_camp_guest");
 

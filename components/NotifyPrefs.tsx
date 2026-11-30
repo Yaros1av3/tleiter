@@ -30,6 +30,13 @@ const CATS: Cat[] = [
     descDe: "Neue und geänderte Termine",
   },
   {
+    key: "birthday",
+    ru: "Дни рождения подростков",
+    de: "Geburtstage der Teens",
+    descRu: "Утром в день рождения подростка: поздравьте его",
+    descDe: "Am Geburtstag eines Teenagers: gratuliere ihm",
+  },
+  {
     key: "idea",
     ru: "Идеи",
     de: "Ideen",
