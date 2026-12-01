@@ -18,14 +18,16 @@ const publicRoutes = [
   "/register",
   "/forgot-password",
   "/update-password",
+  "/camp-join",
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const isGuest = useCampGuest();
   const { language } = useLanguage();
+  const isCampGuest = useCampGuest();
 
-  if (isGuest || publicRoutes.includes(pathname)) {
+  /* гость лагеря видит только страницу лагеря: нижняя панель ему не нужна */
+  if (publicRoutes.includes(pathname) || isCampGuest) {
     return null;
   }
 
@@ -81,7 +83,7 @@ export default function BottomNav() {
               <div
                 className={`flex min-w-[64px] flex-col items-center justify-center gap-1.5 rounded-[17px] px-2 py-2 transition ${
                   active
-                    ? "bg-[#1b2431] text-[#ffc93c]"
+                    ? "bg-[#111820] text-white"
                     : "text-[#7a8490]"
                 }`}
               >

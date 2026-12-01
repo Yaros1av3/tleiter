@@ -46,6 +46,7 @@ import { getVerseOfTheDay } from "@/lib/verses";
 import ReminderDot from "@/components/ReminderDot";
 import InstallBanner from "@/components/InstallBanner";
 import WhatsNew from "@/components/WhatsNew";
+import TodayCard from "@/components/TodayCard";
 import { useLanguage } from "@/components/LanguageProvider";
 
 type WorkProject = {
@@ -540,7 +541,45 @@ export default function Home() {
     Record<number, { id: number; first_name: string; last_name: string }[]>
   >({});
 
-  const nextEntryIds = nextServiceEntries.map((entry) => entry.id).join(",");
+  /* два ближайших служения (по дате и времени), для карточки «Сегодня» */
+  const nearestServices = useMemo(
+    () =>
+      [...upcomingSchedule]
+        .sort((a, b) =>
+          `${a.schedule_date} ${a.service_time}`.localeCompare(
+            `${b.schedule_date} ${b.service_time}`,
+          ),
+        )
+        .slice(0, 2),
+    [upcomingSchedule],
+  );
+
+  /* ближайшее служение, на котором служит текущий человек */
+  const myNextService = useMemo(() => {
+    const myId = myService.me?.memberId;
+
+    if (myId == null) {
+      return null;
+    }
+
+    const mine = new Set(
+      scheduleMembers
+        .filter((row) => row.team_member_id === myId)
+        .map((row) => row.schedule_entry_id),
+    );
+
+    return (
+      [...upcomingSchedule]
+        .sort((a, b) =>
+          `${a.schedule_date} ${a.service_time}`.localeCompare(
+            `${b.schedule_date} ${b.service_time}`,
+          ),
+        )
+        .find((entry) => mine.has(entry.id)) ?? null
+    );
+  }, [myService.me?.memberId, scheduleMembers, upcomingSchedule]);
+
+  const nextEntryIds = nearestServices.map((entry) => entry.id).join(",");
 
   useEffect(() => {
     if (!nextEntryIds) {
@@ -970,187 +1009,23 @@ export default function Home() {
           <InstallBanner isRu={isRu} />
           <WhatsNew isRu={isRu} />
 
-          {/* =====================================================
-              NEW IDEA
-          ====================================================== */}
-          {workNew.unread && (
-            <button
-              type="button"
-              onClick={() =>
-                router.push(
-                  workNew.latest && workNew.count === 1
-                    ? `/work/${workNew.latest.id}`
-                    : "/work",
-                )
-              }
-              className="mt-4 flex w-full items-center gap-3 rounded-[18px] bg-[#1b2431] px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+          {!loading && (
+            <TodayCard
+              isRu={isRu}
+              firstName={myService.me?.name.split(" ")[0] ?? null}
+              nextDate={(myNextService ?? nearestServices[0])?.schedule_date ?? null}
+              nextTime={(myNextService ?? nearestServices[0])?.service_time ?? null}
+              iServe={!!myNextService}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#ffc93c] text-[#1b2431]">
-                <BriefcaseBusiness size={18} />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-[#ffc93c]">
-                  {isRu ? "Новый проект" : "Neues Projekt"}
-                  {workNew.count > 1 ? ` · ${workNew.count}` : ""}
-                </span>
-
-                {workNew.latest && (
-                  <span className="block truncate text-[12px] text-white/70">
-                    {workNew.latest.title}
-                  </span>
-                )}
-              </span>
-
-              <ChevronRight size={18} className="shrink-0 text-[#ffc93c]" />
-            </button>
-          )}
-
-          {ideas.unread && (
-            <button
-              type="button"
-              onClick={() => router.push("/ideas")}
-              className="mt-4 flex w-full items-center gap-3 rounded-[18px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-left transition active:scale-[0.99]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-amber-300 text-[#111820]">
-                <Lightbulb size={18} fill="currentColor" />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-amber-900">
-                  {isRu ? "Новая идея" : "Neue Idee"}
-                  {ideas.count > 1 ? ` · ${ideas.count}` : ""}
-                </span>
-
-                {ideas.latestAuthor && (
-                  <span className="block truncate text-[12px] text-amber-800/80">
-                    {isRu ? "от" : "von"} {ideas.latestAuthor}
-                  </span>
-                )}
-              </span>
-
-              <ArrowRight size={16} className="shrink-0 text-amber-500" />
-            </button>
-          )}
-
-          {/* =====================================================
-              REPLACEMENT REQUESTS (admins)
-          ====================================================== */}
-          {replacementRequests.length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                router.push(`/schedule?date=${replacementRequests[0].date}`)
-              }
-              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
-            >
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-red-500 text-white">
-                <Users size={19} />
-                <ReminderDot className="-right-0.5 -top-0.5" />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-red-800">
-                  {isRu ? "Нужна замена" : "Ersatz gesucht"}
-                  {replacementRequests.length > 1
-                    ? ` · ${replacementRequests.length}`
-                    : ""}
-                </span>
-
-                <span className="mt-0.5 block truncate text-[12px] text-red-700/80">
-                  {replacementRequests
-                    .slice(0, 2)
-                    .map((item) => {
-                      const [, month, day] = item.date.split("-");
-                      return `${item.name} · ${day}.${month} ${item.time}`;
-                    })
-                    .join(", ")}
-                  {replacementRequests.length > 2
-                    ? ` +${replacementRequests.length - 2}`
-                    : ""}
-                </span>
-              </span>
-            </button>
-          )}
-
-          {/* =====================================================
-              MY TEENS BIRTHDAYS
-          ====================================================== */}
-          {myTeenBirthdays.length > 0 && (
-            <button
-              type="button"
-              onClick={() => router.push("/birthdays")}
-              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-amber-300 text-[#111820]">
-                <Cake size={19} />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-amber-900">
-                  {isRu ? "Поздравь своих подростков" : "Gratuliere deinen Teenagern"}
-                </span>
-
-                <span className="mt-0.5 block truncate text-[12px] text-amber-800/80">
-                  {myTeenBirthdays
-                    .slice(0, 3)
-                    .map((item) => `${item.name} · ${shortDays(item.days, isRu)}`)
-                    .join(", ")}
-                  {myTeenBirthdays.length > 3 ? ` +${myTeenBirthdays.length - 3}` : ""}
-                </span>
-              </span>
-            </button>
-          )}
-
-          {/* =====================================================
-              AVAILABILITY REMINDER
-          ====================================================== */}
-          {reminder.needed && (
-            <button
-              type="button"
-              onClick={() => router.push("/availability")}
-              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
-            >
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-red-500 text-white">
-                <CalendarCheck size={19} />
-                <ReminderDot className="-right-0.5 -top-0.5" />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-bold text-red-700">
-                  {isRu
-                    ? "Запиши, когда сможешь служить"
-                    : "Trage ein, wann du dienen kannst"}
-                </span>
-
-                <span className="block text-[12px] text-red-600/80">
-                  {isRu
-                    ? `Нужно заполнить на ${reminder.nextMonth.toLocaleDateString("ru-RU", { month: "long" })}`
-                    : `Bitte für ${reminder.nextMonth.toLocaleDateString("de-DE", { month: "long" })} ausfüllen`}
-                </span>
-              </span>
-
-              <ArrowRight size={18} className="shrink-0 text-red-400" />
-            </button>
-          )}
-
-          {/* =====================================================
-              NEXT SERVICE
-          ====================================================== */}
-          <section className="pt-5">
-            <div className="mb-3 flex items-end justify-between gap-4">
-              <h1 className="text-[22px] font-bold leading-[1.1] tracking-[-0.04em] text-neutral-950">
-                {isRu
-                  ? "Ближайшее служение"
-                  : "Nächster Dienst"}
-              </h1>
+            <div className="mb-2.5 mt-4 flex items-end justify-between gap-4 px-1">
+              <h2 className="text-[13px] font-bold uppercase tracking-[0.1em] text-neutral-500">
+                {isRu ? "Ближайшие служения" : "Nächste Dienste"}
+              </h2>
 
               <button
                 type="button"
-                onClick={() =>
-                  router.push("/schedule")
-                }
-                className="shrink-0 pb-0.5 text-[13px] font-semibold text-neutral-500"
+                onClick={() => router.push("/schedule")}
+                className="shrink-0 text-[13px] font-semibold text-neutral-500"
               >
                 {t.dashboard.viewAll}
               </button>
@@ -1158,7 +1033,7 @@ export default function Home() {
 
             {loading ? (
               <div className="h-[130px] animate-pulse rounded-[22px] bg-white" />
-            ) : nextServiceEntries.length === 0 ? (
+            ) : nearestServices.length === 0 ? (
               <div className="rounded-[22px] border border-neutral-200 bg-white px-6 py-8 text-center shadow-[0_4px_18px_rgba(17,24,32,0.04)]">
                 <CalendarDays
                   size={26}
@@ -1173,7 +1048,7 @@ export default function Home() {
               </div>
             ) : (
               <div className="space-y-2.5">
-                {nextServiceEntries.map(
+                {nearestServices.map(
                   (entry) => {
                     const members =
                       getScheduleMembers(
@@ -1348,7 +1223,176 @@ export default function Home() {
                 )}
               </div>
             )}
-          </section>
+            </TodayCard>
+          )}
+
+          {loading && (
+            <div className="mt-4 h-[200px] animate-pulse rounded-[26px] bg-white" />
+          )}
+
+          {/* =====================================================
+              NEW IDEA
+          ====================================================== */}
+          {workNew.unread && (
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  workNew.latest && workNew.count === 1
+                    ? `/work/${workNew.latest.id}`
+                    : "/work",
+                )
+              }
+              className="mt-4 flex w-full items-center gap-3 rounded-[18px] bg-[#1b2431] px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#ffc93c] text-[#1b2431]">
+                <BriefcaseBusiness size={18} />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-[#ffc93c]">
+                  {isRu ? "Новый проект" : "Neues Projekt"}
+                  {workNew.count > 1 ? ` · ${workNew.count}` : ""}
+                </span>
+
+                {workNew.latest && (
+                  <span className="block truncate text-[12px] text-white/70">
+                    {workNew.latest.title}
+                  </span>
+                )}
+              </span>
+
+              <ChevronRight size={18} className="shrink-0 text-[#ffc93c]" />
+            </button>
+          )}
+
+          {ideas.unread && (
+            <button
+              type="button"
+              onClick={() => router.push("/ideas")}
+              className="mt-4 flex w-full items-center gap-3 rounded-[18px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-amber-300 text-[#111820]">
+                <Lightbulb size={18} fill="currentColor" />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-amber-900">
+                  {isRu ? "Новая идея" : "Neue Idee"}
+                  {ideas.count > 1 ? ` · ${ideas.count}` : ""}
+                </span>
+
+                {ideas.latestAuthor && (
+                  <span className="block truncate text-[12px] text-amber-800/80">
+                    {isRu ? "от" : "von"} {ideas.latestAuthor}
+                  </span>
+                )}
+              </span>
+
+              <ArrowRight size={16} className="shrink-0 text-amber-500" />
+            </button>
+          )}
+
+          {/* =====================================================
+              REPLACEMENT REQUESTS (admins)
+          ====================================================== */}
+          {replacementRequests.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                router.push(`/schedule?date=${replacementRequests[0].date}`)
+              }
+              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
+            >
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-red-500 text-white">
+                <Users size={19} />
+                <ReminderDot className="-right-0.5 -top-0.5" />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-red-800">
+                  {isRu ? "Нужна замена" : "Ersatz gesucht"}
+                  {replacementRequests.length > 1
+                    ? ` · ${replacementRequests.length}`
+                    : ""}
+                </span>
+
+                <span className="mt-0.5 block truncate text-[12px] text-red-700/80">
+                  {replacementRequests
+                    .slice(0, 2)
+                    .map((item) => {
+                      const [, month, day] = item.date.split("-");
+                      return `${item.name} · ${day}.${month} ${item.time}`;
+                    })
+                    .join(", ")}
+                  {replacementRequests.length > 2
+                    ? ` +${replacementRequests.length - 2}`
+                    : ""}
+                </span>
+              </span>
+            </button>
+          )}
+
+          {/* =====================================================
+              MY TEENS BIRTHDAYS
+          ====================================================== */}
+          {myTeenBirthdays.length > 0 && (
+            <button
+              type="button"
+              onClick={() => router.push("/birthdays")}
+              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-amber-200 bg-amber-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-amber-300 text-[#111820]">
+                <Cake size={19} />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-amber-900">
+                  {isRu ? "Поздравь своих подростков" : "Gratuliere deinen Teenagern"}
+                </span>
+
+                <span className="mt-0.5 block truncate text-[12px] text-amber-800/80">
+                  {myTeenBirthdays
+                    .slice(0, 3)
+                    .map((item) => `${item.name} · ${shortDays(item.days, isRu)}`)
+                    .join(", ")}
+                  {myTeenBirthdays.length > 3 ? ` +${myTeenBirthdays.length - 3}` : ""}
+                </span>
+              </span>
+            </button>
+          )}
+
+          {/* =====================================================
+              AVAILABILITY REMINDER
+          ====================================================== */}
+          {reminder.needed && (
+            <button
+              type="button"
+              onClick={() => router.push("/availability")}
+              className="mt-5 flex w-full items-center gap-3 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3.5 text-left transition active:scale-[0.99]"
+            >
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-red-500 text-white">
+                <CalendarCheck size={19} />
+                <ReminderDot className="-right-0.5 -top-0.5" />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-bold text-red-700">
+                  {isRu
+                    ? "Запиши, когда сможешь служить"
+                    : "Trage ein, wann du dienen kannst"}
+                </span>
+
+                <span className="block text-[12px] text-red-600/80">
+                  {isRu
+                    ? `Нужно заполнить на ${reminder.nextMonth.toLocaleDateString("ru-RU", { month: "long" })}`
+                    : `Bitte für ${reminder.nextMonth.toLocaleDateString("de-DE", { month: "long" })} ausfüllen`}
+                </span>
+              </span>
+
+              <ArrowRight size={18} className="shrink-0 text-red-400" />
+            </button>
+          )}
 
           {/* =====================================================
               MY PROJECT TASKS
