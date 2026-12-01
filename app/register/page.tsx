@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
+import AuthFx from "@/components/AuthFx";
 
 type Language = "de" | "ru";
 
@@ -232,6 +233,7 @@ export default function RegisterPage() {
 
   return (
     <main className="relative isolate min-h-screen overflow-hidden bg-[#faf8f3] px-4 py-6">
+      <AuthFx />
       <span aria-hidden className="pointer-events-none absolute right-0 top-0 -z-10 h-28 w-28 bg-[#ffc93c] [clip-path:polygon(0_0,100%_0,100%_100%)]" />
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[430px] items-center">
         <div className="w-full">
@@ -240,7 +242,7 @@ export default function RegisterPage() {
               TOP
           ───────────────────────────── */}
 
-          <div className="mb-8 flex items-center justify-between px-1">
+          <div className="lp-rise mb-8 flex items-center justify-between px-1" style={{ ["--d" as string]: "0ms" }}>
             <div className="flex items-center gap-3">
               <Image
                 src="/tlite-logo.png"
@@ -248,7 +250,7 @@ export default function RegisterPage() {
                 width={52}
                 height={52}
                 priority
-                className="h-[52px] w-[52px] rounded-[15px]"
+                className="lp-logo h-[52px] w-[52px] rounded-[15px] shadow-[0_6px_18px_rgba(255,201,60,0.35)]"
               />
 
               <div>
@@ -295,8 +297,9 @@ export default function RegisterPage() {
           ───────────────────────────── */}
 
           <div>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#e9e3d3] bg-white px-3.5 py-2 shadow-[0_3px_12px_rgba(27,36,49,0.04)]">
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1b2431] text-[#ffc93c]">
+            <div className="lp-rise mb-4 inline-flex items-center gap-2 rounded-full border border-[#f1e2b3] bg-white px-3.5 py-2 shadow-[0_3px_12px_rgba(27,36,49,0.04)]"
+              style={{ ["--d" as string]: "150ms" }}>
+              <div className="lp-dot flex h-5 w-5 items-center justify-center rounded-full bg-[#1b2431] text-[#ffc93c]">
                 <UserRound
                   size={11}
                   strokeWidth={2.2}
@@ -310,13 +313,13 @@ export default function RegisterPage() {
               </span>
             </div>
 
-            <h1 className="text-[34px] font-bold leading-[1.04] tracking-[-0.045em] text-[#1b2431]">
+            <h1 className="lp-rise text-[34px] font-bold leading-[1.04] tracking-[-0.045em] text-[#1b2431]" style={{ ["--d" as string]: "280ms" }}>
               {isRu
                 ? "Создать аккаунт"
                 : "Konto erstellen"}
             </h1>
 
-            <p className="mt-3 max-w-[370px] text-[16px] leading-6 text-[#6f6a5c]">
+            <p className="lp-rise mt-3 max-w-[370px] text-[16px] leading-6 text-[#6f6a5c]" style={{ ["--d" as string]: "400ms" }}>
               {isRu
                 ? "Создай аккаунт, чтобы присоединиться к команде и работать вместе."
                 : "Erstelle dein Konto, um deinem Team beizutreten und gemeinsam zu arbeiten."}
@@ -329,7 +332,7 @@ export default function RegisterPage() {
 
           <form
             onSubmit={handleRegister}
-            className="mt-8 space-y-5"
+            className="lp-form lp-field mt-8 space-y-5"
           >
 
             <div>
@@ -543,7 +546,7 @@ export default function RegisterPage() {
               <div
                 className={`relative transition ${
                   focusedField === "email"
-                    ? "scale-[1.005]"
+                    ? ""
                     : ""
                 }`}
               >
@@ -608,7 +611,7 @@ export default function RegisterPage() {
               <div
                 className={`relative transition ${
                   focusedField === "password"
-                    ? "scale-[1.005]"
+                    ? ""
                     : ""
                 }`}
               >
@@ -661,7 +664,7 @@ export default function RegisterPage() {
                       (value) => !value,
                     )
                   }
-                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#6f6a5c] transition active:scale-95"
+                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#6f6a5c] transition"
                   aria-label={
                     showPassword
                       ? isRu
@@ -798,7 +801,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="group mt-2 flex h-[62px] w-full items-center justify-center gap-3 rounded-full bg-[#1b2431] text-[16px] font-semibold text-white shadow-[0_8px_24px_rgba(27,36,49,0.14)] transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+              className="lp-btn group mt-2 flex h-[62px] w-full items-center justify-center gap-3 rounded-full bg-[#1b2431] text-[16px] font-semibold text-white shadow-[0_8px_24px_rgba(27,36,49,0.14)] transition disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -822,7 +825,7 @@ export default function RegisterPage() {
                     size={20}
                     color="#ffc93c"
                     strokeWidth={2}
-                    className="transition-transform group-active:translate-x-0.5"
+                    className="lp-arrow"
                   />
                 </>
               )}
@@ -833,7 +836,7 @@ export default function RegisterPage() {
               SECURITY
           ───────────────────────────── */}
 
-          <div className="mt-6 flex items-center justify-center gap-2 text-center text-[12px] text-[#8f897a]">
+          <div className="lp-rise mt-6 flex items-center justify-center gap-2 text-center text-[12px] text-[#8f897a]" style={{ ["--d" as string]: "1500ms" }}>
             <ShieldCheck
               size={15}
               strokeWidth={1.8}
@@ -850,7 +853,8 @@ export default function RegisterPage() {
               LOGIN
           ───────────────────────────── */}
 
-          <div className="mt-7 rounded-[20px] border border-[#e9e3d3] bg-white px-5 py-4 shadow-[0_3px_14px_rgba(27,36,49,0.04)]">
+          <div className="lp-rise mt-7 rounded-[20px] border-2 border-[#ffc93c]/60 bg-white px-5 py-4 shadow-[0_3px_14px_rgba(27,36,49,0.04)]"
+            style={{ ["--d" as string]: "1650ms" }}>
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[13px] font-medium text-[#8f897a]">
@@ -871,7 +875,7 @@ export default function RegisterPage() {
                 onClick={() =>
                   router.push("/login")
                 }
-                className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#fff4d1] px-4 text-[13px] font-semibold text-[#1b2431] transition active:scale-95"
+                className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#fff4d1] px-4 text-[13px] font-semibold text-[#1b2431] transition"
               >
                 {isRu
                   ? "Войти"
@@ -886,7 +890,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Small benefits */}
-          <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="lp-rise mt-6 grid grid-cols-2 gap-3" style={{ ["--d" as string]: "1800ms" }}>
             <div className="rounded-[17px] border border-[#e9e3d3] bg-[#fffdf8] px-3.5 py-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2
