@@ -174,6 +174,11 @@ export default function CampCheckin({ campId, campStart, price, canManage, isRu 
 
   return (
     <div className="mt-4 space-y-3">
+      <style>{`
+        @keyframes ck-pop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+        .ck-pop { animation: ck-pop .6s cubic-bezier(.22,.8,.3,1) both; }
+        @media (prefers-reduced-motion: reduce) { .ck-pop { animation: none; } }
+      `}</style>
       {error && <div className="rounded-[16px] bg-red-50 px-4 py-3 text-[13px] text-red-700">{error}</div>}
 
       <div className="grid grid-cols-3 gap-2">
@@ -242,8 +247,34 @@ export default function CampCheckin({ campId, campStart, price, canManage, isRu 
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                disabled={!canManage}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void patch(r, { arrived: !r.arrived_at });
+                }}
+                className={
+                  "ck-big mt-3 flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full text-[15px] font-extrabold transition-colors duration-500 disabled:opacity-60 " +
+                  (r.arrived_at ? "bg-emerald-600 text-white" : "bg-gradient-to-r from-[#FFC93C] to-[#FF9D3C] text-[#1b2431]")
+                }
+              >
+                {r.arrived_at ? (
+                  <>
+                    <span key={r.arrived_at} className="ck-pop flex h-6 w-6 items-center justify-center rounded-full bg-white/25">
+                      <Check size={15} strokeWidth={3.2} />
+                    </span>
+                    {t("Приехал", "Angekommen")} ·{" "}
+                    {new Date(r.arrived_at).toLocaleTimeString(isRu ? "ru-RU" : "de-DE", { hour: "2-digit", minute: "2-digit" })}
+                  </>
+                ) : (
+                  <>
+                    <UserCheck size={20} strokeWidth={2.2} />
+                    {t("Отметить: приехал", "Anreise markieren")}
+                  </>
+                )}
+              </button>
               <div className="mt-3 flex items-start justify-around">
-                <Round on={Boolean(r.arrived_at)} label={t("Приехал", "Da")} icon={<UserCheck size={18} />} disabled={!canManage} onClick={() => patch(r, { arrived: !r.arrived_at })} />
                 <Round on={r.card_taken} label={t("Карта", "Karte")} icon={<CreditCard size={18} />} disabled={!canManage} onClick={() => patch(r, { card_taken: !r.card_taken })} />
                 <Round on={r.cash_taken} label={t("Деньги", "Geld")} icon={<Banknote size={18} />} disabled={!canManage} onClick={() => patch(r, { cash_taken: !r.cash_taken })} />
               </div>

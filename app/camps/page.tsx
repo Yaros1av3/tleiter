@@ -48,6 +48,7 @@ import CampGroups from "@/components/CampGroups";
 import CampMaterials from "@/components/CampMaterials";
 import CampCheckin from "@/components/CampCheckin";
 import CampAccess from "@/components/CampAccess";
+import CampHero from "@/components/CampHero";
 import { confirmDialog } from "@/lib/ui";
 import { SkeletonCards } from "@/components/Skeleton";
 import { useCampGuest } from "@/lib/useCampGuest";
@@ -824,47 +825,26 @@ export default function CampsPage() {
 
             {camp && tab === "overview" && (
               <div className="mt-4 space-y-4">
-                <section className="relative overflow-hidden rounded-[26px] bg-[#1b2431] p-5 text-white">
-                  <span className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#ffc93c]/20" />
-                  <div className="relative">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-block rounded-full bg-[#ffc93c] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#1b2431]">
-                        {t(...STATUS_LABEL[camp.status])}
-                      </span>
-                      {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => setCampForm(camp)}
-                          className="flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-[12px] font-semibold text-white"
-                        >
-                          <Pencil size={13} />
-                          {t("Изменить", "Ändern")}
-                        </button>
-                      )}
-                    </div>
-                    <h2 className="mt-3 text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{camp.title}</h2>
-                    {camp.theme && <p className="mt-1 text-[15px] text-[#ffc93c]">{camp.theme}</p>}
-                    <p className="mt-4 flex items-center gap-2 text-[14px] text-white/80">
-                      <CalendarDays size={16} />
-                      {dateRange}
-                    </p>
-                    {(camp.location || camp.address) && (
-                      <p className="mt-1.5 flex items-center gap-2 text-[14px] text-white/80">
-                        <MapPin size={16} />
-                        {[camp.location, camp.address].filter(Boolean).join(", ")}
-                      </p>
-                    )}
-                    {countdown !== null && countdown > 0 && (
-                      <div className="mt-5 flex items-end gap-2">
-                        <span className="text-[44px] font-extrabold leading-none text-[#ffc93c]">{countdown}</span>
-                        <span className="pb-1.5 text-[14px] text-white/70">{t("дн. до лагеря", "Tage bis zum Camp")}</span>
-                      </div>
-                    )}
-                    {countdown !== null && countdown <= 0 && camp.status !== "done" && (
-                      <p className="mt-5 text-[15px] font-bold text-[#ffc93c]">{t("Лагерь уже начался", "Das Camp hat begonnen")}</p>
-                    )}
-                  </div>
-                </section>
+                <CampHero
+                  campId={camp.id}
+                  title={camp.title}
+                  theme={camp.theme}
+                  statusLabel={t(...STATUS_LABEL[camp.status])}
+                  status={camp.status}
+                  dateRange={dateRange}
+                  place={[camp.location, camp.address].filter(Boolean).join(", ")}
+                  hasDates={Boolean(camp.start_date)}
+                  hasLocation={Boolean(camp.location || camp.address)}
+                  countdown={countdown}
+                  teamConfirmed={teamCounts.confirmed}
+                  teamPending={teamCounts.pending}
+                  programDays={days.length}
+                  programDaysFilled={new Set(items.map((i) => i.day_date)).size}
+                  canManage={canManage}
+                  onEdit={() => setCampForm(camp)}
+                  onOpenCheckin={() => setTab("checkin")}
+                  isRu={isRu}
+                />
 
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
