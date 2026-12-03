@@ -333,6 +333,44 @@ function getInitials(member: TeamMember) {
   return `${first}${last}`.toUpperCase();
 }
 
+/* цветное кольцо вокруг аватара: у каждого участника свой оттенок из палитры TLight */
+const RING_GRADIENTS = [
+  "linear-gradient(135deg,#FFC93C,#FF9D3C)",
+  "linear-gradient(135deg,#FF9D3C,#F2711C)",
+  "linear-gradient(135deg,#1B2431,#4a5b75)",
+  "linear-gradient(135deg,#FFC93C,#1B2431)",
+  "linear-gradient(135deg,#F5B700,#FFE08A)",
+  "linear-gradient(135deg,#2f4a6b,#FFC93C)",
+];
+
+function AvatarRing({
+  member,
+  radius,
+  avatarClass,
+}: {
+  member: TeamMember;
+  radius: number;
+  avatarClass: string;
+}) {
+  return (
+    <span
+      className="block shrink-0 transition-transform duration-500 hover:scale-[1.04]"
+      style={{
+        padding: 2.5,
+        borderRadius: radius + 5,
+        background: RING_GRADIENTS[member.id % RING_GRADIENTS.length],
+      }}
+    >
+      <span
+        className="block bg-white"
+        style={{ padding: 2, borderRadius: radius + 2 }}
+      >
+        <Avatar src={member.avatar_url} className={avatarClass} />
+      </span>
+    </span>
+  );
+}
+
 function getAvatarTone(member: TeamMember) {
   const tones = [
     "bg-neutral-900 text-white",
@@ -1597,7 +1635,7 @@ export default function TeamPage() {
                   <div className="p-4">
                     <div className="flex items-start gap-3.5">
                       {/* Avatar */}
-                      <Avatar src={member.avatar_url} className="h-14 w-14 rounded-[20px]" />
+                      <AvatarRing member={member} radius={20} avatarClass="h-14 w-14 rounded-[20px]" />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-3">
@@ -1937,7 +1975,7 @@ export default function TeamPage() {
               {/* Profile */}
               <section className="rounded-[28px] border border-neutral-200 bg-white p-5">
                 <div className="flex items-center gap-4">
-                  <Avatar src={selectedMember.avatar_url} className="h-[72px] w-[72px] rounded-[24px]" />
+                  <AvatarRing member={selectedMember} radius={24} avatarClass="h-[72px] w-[72px] rounded-[24px]" />
 
                   <div className="min-w-0">
                     <h2 className="text-xl font-bold tracking-tight text-neutral-950">

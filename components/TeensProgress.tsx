@@ -105,6 +105,14 @@ export function TeensAnimStyles() {
         0% { transform: translate(0,0) rotate(0); opacity: 1; }
         100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
       }
+      @keyframes tp-tab-r { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+      @keyframes tp-tab-l { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+      @keyframes tp-lvl { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: var(--off); } }
+      @keyframes tp-flicker { 0%,100% { opacity: .55; transform: scale(1) translateY(0); } 25% { opacity: .85; transform: scale(1.08,1.15) translateY(-1px); } 50% { opacity: .6; transform: scale(.95,1.05); } 75% { opacity: .9; transform: scale(1.05,1.12) translateY(-1px); } }
+      .tp-tab-r { animation: tp-tab-r .6s cubic-bezier(.22,.8,.3,1) both; }
+      .tp-tab-l { animation: tp-tab-l .6s cubic-bezier(.22,.8,.3,1) both; }
+      .tp-lvl { animation: tp-lvl 1.6s cubic-bezier(.22,.8,.3,1) .3s both; }
+      .tp-flicker { animation: tp-flicker 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
       .tp-flame { animation: tp-flame 1.4s ease-in-out infinite; transform-origin: 50% 80%; }
       .tp-glow { animation: tp-glow 2.2s ease-in-out infinite; }
       .tp-float { animation: tp-float 3.2s ease-in-out infinite; }
@@ -115,7 +123,8 @@ export function TeensAnimStyles() {
       .tp-drop { animation: tp-drop .45s cubic-bezier(.2,.9,.3,1.2) both; }
       .tp-confetti { position: absolute; left: 50%; top: 40%; width: 9px; height: 14px; border-radius: 2px; animation: tp-confetti 1.7s cubic-bezier(.15,.7,.3,1) forwards; }
       @media (prefers-reduced-motion: reduce) {
-        .tp-flame, .tp-glow, .tp-float, .tp-ring, .tp-shine::after { animation: none !important; }
+        .tp-flame, .tp-glow, .tp-float, .tp-ring, .tp-shine::after, .tp-flicker { animation: none !important; }
+        .tp-tab-r, .tp-tab-l, .tp-lvl { animation: none !important; }
         .tp-up, .tp-pop, .tp-drop { animation: none !important; opacity: 1 !important; }
         .tp-confetti { display: none; }
       }
@@ -155,6 +164,7 @@ export function ProgressCard({ lang, history, lessonDates, today }: { lang: Lang
       <div className="flex items-center gap-4">
         <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center">
           {hot && <span className="tp-glow absolute inset-0 rounded-full bg-[#ff8a3c] blur-xl" />}
+          {hot && <span className="tp-flicker absolute -top-1 left-1/2 h-7 w-5 -translate-x-1/2 rounded-full bg-[#ffd36b] blur-md" />}
           <span
             className={
               "relative flex h-[68px] w-[68px] items-center justify-center rounded-full " +
@@ -205,8 +215,26 @@ export function ProgressCard({ lang, history, lessonDates, today }: { lang: Lang
       {/* уровень */}
       <div className="mt-5 rounded-2xl bg-white/8 p-3.5">
         <div className="flex items-center gap-3">
-          <span className="tp-float flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffc93c] text-[#1b2431]">
-            <LevelIcon icon={level.current.icon} />
+          <span className="relative flex h-[56px] w-[56px] shrink-0 items-center justify-center">
+            <svg viewBox="0 0 56 56" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+              <circle cx="28" cy="28" r="25" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="4" />
+              <circle
+                className="tp-lvl"
+                cx="28"
+                cy="28"
+                r="25"
+                fill="none"
+                stroke="#ffc93c"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 25}
+                strokeDashoffset={2 * Math.PI * 25 * (1 - level.progress)}
+                style={{ ["--len" as string]: 2 * Math.PI * 25, ["--off" as string]: 2 * Math.PI * 25 * (1 - level.progress) } as React.CSSProperties}
+              />
+            </svg>
+            <span className="tp-float flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#ffc93c] text-[#1b2431]">
+              <LevelIcon icon={level.current.icon} />
+            </span>
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/50">

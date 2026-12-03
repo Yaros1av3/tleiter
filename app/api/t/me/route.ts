@@ -22,6 +22,13 @@ export async function GET(request: NextRequest) {
     const sb = getSupabaseAdmin();
     const today = berlinToday();
 
+    /* своя дата рождения: нужна только для поздравления в личном кабинете */
+    let birthDate: string | null = null;
+    if (p.teen_id) {
+      const { data: teen } = await sb.from("teens").select("birth_date").eq("id", p.teen_id).maybeSingle();
+      birthDate = (teen?.birth_date as string | null) ?? null;
+    }
+
     const from = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
 
     // все уроки этого служения за последний год
@@ -77,6 +84,7 @@ export async function GET(request: NextRequest) {
           lang: p.lang,
           avatar_url: p.avatar_url,
         },
+        birthDate,
         lessonDates: (lessons ?? []).map((l) => l.schedule_date as string).filter((d) => d <= today),
         attended,
         going,

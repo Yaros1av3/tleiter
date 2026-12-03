@@ -2035,6 +2035,12 @@ export default function SchedulePage() {
                   const isPast = date < todayStr;
                   const isToday = date === todayStr;
 
+                  const mineDay =
+                    myMemberId != null &&
+                    dayEntries.some((item) =>
+                      getMemberIds(item.id).includes(myMemberId),
+                    );
+
                   return (
                     <section
                       key={date}
@@ -2047,7 +2053,13 @@ export default function SchedulePage() {
                     >
                       {/* DAY HEADER */}
                       <div className="flex items-center gap-3 border-b border-[#eceef0] bg-[#fafafa] px-3 py-2.5 md:px-4">
-                        <div className="relative flex h-11 w-11 shrink-0 flex-col items-center justify-center overflow-hidden rounded-[13px] bg-[#1b2431] text-white">
+                        <div
+                          className={`relative flex h-11 w-11 shrink-0 flex-col items-center justify-center overflow-hidden rounded-[13px] bg-[#1b2431] text-white transition-shadow duration-700 ${
+                            mineDay
+                              ? "ring-2 ring-[#ffc93c] ring-offset-2 ring-offset-[#fafafa]"
+                              : ""
+                          }`}
+                        >
                           <span
                             aria-hidden="true"
                             className="absolute bottom-0 right-0 h-3.5 w-3.5 bg-[#ffc93c] [clip-path:polygon(100%_0,100%_100%,0_100%)]"
@@ -2089,6 +2101,12 @@ export default function SchedulePage() {
                                   ? "Dienst"
                                   : "Dienste"}
                             </span>
+
+                            {mineDay && (
+                              <span className="font-bold text-[#a8731b]">
+                                · {isRu ? "ты служишь" : "du dienst"}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -2141,17 +2159,29 @@ export default function SchedulePage() {
                                   )
                                 : "";
 
+                            const isMine =
+                              myMemberId != null &&
+                              serviceMembers.some(
+                                (item) => item.id === myMemberId,
+                              );
+
                             return (
                               <article
                                 key={entry.id}
-                                className="flex gap-3 px-3 py-3 md:px-4"
+                                className={`flex gap-3 px-3 py-3 transition-colors duration-700 md:px-4 ${
+                                  isMine
+                                    ? "bg-[#fffbec] shadow-[inset_4px_0_0_#ffc93c]"
+                                    : ""
+                                }`}
                               >
                                 {/* TIME */}
                                 <div
                                   className={`flex h-fit w-[52px] shrink-0 flex-col items-center rounded-[12px] py-2 ${
-                                    isEvent
-                                      ? "bg-[#fff3d9] text-[#a8731b]"
-                                      : "bg-[#eef0f2] text-[#4e5966]"
+                                    isMine
+                                      ? "bg-[#ffc93c] text-[#1b2431]"
+                                      : isEvent
+                                        ? "bg-[#fff3d9] text-[#a8731b]"
+                                        : "bg-[#eef0f2] text-[#4e5966]"
                                   }`}
                                 >
                                   <span className="text-[14px] font-bold leading-none">
@@ -2170,6 +2200,13 @@ export default function SchedulePage() {
                                 </div>
 
                                 <div className="min-w-0 flex-1">
+                                  {isMine && (
+                                    <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#1b2431] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#ffc93c]">
+                                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffc93c]" />
+                                      {isRu ? "Моё служение" : "Mein Dienst"}
+                                    </span>
+                                  )}
+
                                   {/* TITLE */}
                                   <div className="flex items-start justify-between gap-2">
                                     {linkedMaterial ? (
@@ -2272,7 +2309,9 @@ export default function SchedulePage() {
                                             className={`inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 ${
                                               getRequest(entry.id, member.id)
                                                 ? "bg-red-50 ring-1 ring-red-200"
-                                                : "bg-[#f1f2f3]"
+                                                : member.id === myMemberId
+                                                  ? "bg-[#fff1c2] ring-1 ring-[#ffc93c]"
+                                                  : "bg-[#f1f2f3]"
                                             }`}
                                           >
                                             <Avatar

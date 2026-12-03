@@ -73,6 +73,7 @@ type MeInfo = {
   lessonDates: string[];
   attended: string[];
   going: number[];
+  birthDate?: string | null;
 };
 
 type Tab = "home" | "me";
@@ -343,6 +344,7 @@ export default function TeensHub() {
         lessonDates: data.lessonDates ?? [],
         attended: data.attended ?? [],
         going: data.going ?? [],
+        birthDate: data.birthDate ?? null,
       });
 
       // язык профиля подростка совпадает с выбранным служением
@@ -775,9 +777,47 @@ export default function TeensHub() {
       </span>
     );
 
+  /* день рождения: сравниваем месяц и день по берлинской дате */
+  const isBirthday =
+    Boolean(me.birthDate) &&
+    String(me.birthDate).slice(5, 10) === today.slice(5, 10);
+  const birthAge = isBirthday ? Number(today.slice(0, 4)) - Number(String(me.birthDate).slice(0, 4)) : null;
+
+  const BIRTHDAY_CONFETTI = [
+    ["-120px", "-90px", "200deg", "#ffc93c"], ["110px", "-100px", "-240deg", "#ff9d3c"],
+    ["-70px", "-130px", "300deg", "#ffffff"], ["80px", "-120px", "-180deg", "#ffc93c"],
+    ["-150px", "-30px", "260deg", "#ff9d3c"], ["150px", "-40px", "-220deg", "#ffffff"],
+    ["-30px", "-140px", "340deg", "#ffc93c"], ["30px", "-150px", "-300deg", "#ff9d3c"],
+    ["-100px", "40px", "180deg", "#ffffff"], ["100px", "30px", "-260deg", "#ffc93c"],
+  ];
+
   /* ---------- вкладка «Главная» ---------- */
   const home = (
     <>
+      {isBirthday && (
+        <div className="tp-up relative mt-5 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#ffc93c] to-[#ff9d3c] p-5 text-[#1b2431] shadow-[0_14px_34px_rgba(255,157,60,0.3)]">
+          {BIRTHDAY_CONFETTI.map(([dx, dy, rot, color], i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="tp-confetti"
+              style={{ ["--dx" as string]: dx, ["--dy" as string]: dy, ["--rot" as string]: rot, background: color, animationDelay: `${i * 90}ms` } as React.CSSProperties}
+            />
+          ))}
+          <p className="relative text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#1b2431]/60">
+            {lang === "ru" ? "Сегодня твой день" : "Heute ist dein Tag"}
+          </p>
+          <h2 className="relative mt-1 text-[26px] font-extrabold leading-tight tracking-[-0.03em]">
+            {lang === "ru" ? `С днём рождения, ${participant.first_name}!` : `Alles Gute zum Geburtstag, ${participant.first_name}!`}
+          </h2>
+          <p className="relative mt-1.5 text-[14px] font-semibold leading-5 text-[#1b2431]/75">
+            {lang === "ru"
+              ? `${birthAge ? `Тебе ${birthAge}. ` : ""}Мы рады, что ты с нами. Пусть этот год будет полон Божьих благословений!`
+              : `${birthAge ? `Du wirst ${birthAge}. ` : ""}Schön, dass du bei uns bist. Gottes Segen für dein neues Lebensjahr!`}
+          </p>
+        </div>
+      )}
+
       {/* приветствие */}
       <div className="tp-up mt-5 flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -1250,7 +1290,9 @@ export default function TeensHub() {
           </div>
         )}
 
-          {tab === "home" ? home : mine}
+          <div key={tab} className={tab === "home" ? "tp-tab-l" : "tp-tab-r"}>
+            {tab === "home" ? home : mine}
+          </div>
         </div>
       </main>
 

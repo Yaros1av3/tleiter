@@ -363,6 +363,7 @@ export default function CalendarPage() {
   const [view, setView] = useState<"month" | "list">("month");
   const [hiddenCategories, setHiddenCategories] = useState<string[]>([]);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [slide, setSlide] = useState<"left" | "right" | null>(null);
 
   const days = useMemo(() => getMonthDays(currentMonth), [currentMonth]);
 
@@ -543,11 +544,13 @@ export default function CalendarPage() {
 
   const goToday = () => {
     const today = new Date();
+    setSlide(null);
     setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
     setSelectedDate(dateKey(today));
   };
 
   const changeMonth = (offset: number) => {
+    setSlide(offset > 0 ? "left" : "right");
     setCurrentMonth(
       new Date(
         currentMonth.getFullYear(),
@@ -1213,6 +1216,20 @@ export default function CalendarPage() {
 
   return (
     <main className="min-h-screen bg-[#f7f7f5] pb-32 text-neutral-950 sm:pb-10">
+      <style>{`
+        @keyframes cal-in-left { from { opacity: 0; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+        @keyframes cal-in-right { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+        @keyframes cal-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @keyframes cal-today { 0%,100% { box-shadow: 0 0 0 0 rgba(255,201,60,.55); } 50% { box-shadow: 0 0 0 6px rgba(255,201,60,0); } }
+        .cal-slide-left { animation: cal-in-left .6s cubic-bezier(.22,.8,.3,1) both !important; }
+        .cal-slide-right { animation: cal-in-right .6s cubic-bezier(.22,.8,.3,1) both !important; }
+        .cal-day-in { animation: cal-fade .55s cubic-bezier(.22,.8,.3,1) both !important; }
+        .cal-today { animation: cal-today 2.8s ease-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .cal-slide-left, .cal-slide-right, .cal-day-in { animation: none !important; }
+          .cal-today { animation: none; }
+        }
+      `}</style>
       <div className="mx-auto w-full max-w-6xl px-3 pb-10 pt-4 sm:px-6 sm:pt-8">
         {/* TOP */}
         <header className="mb-4 flex items-center justify-between gap-3">
@@ -1358,7 +1375,16 @@ export default function CalendarPage() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-7">
+              <div
+                key={`${currentMonth.getFullYear()}-${currentMonth.getMonth()}`}
+                className={`grid grid-cols-7 ${
+                  slide === "left"
+                    ? "cal-slide-left"
+                    : slide === "right"
+                      ? "cal-slide-right"
+                      : ""
+                }`}
+              >
                 {days.map((day, index) => {
                   const key = dateKey(day);
                   const isCurrentMonth =
@@ -1385,12 +1411,18 @@ export default function CalendarPage() {
                           : "bg-neutral-50/80"
                       } ${isSelected ? "bg-neutral-50" : "hover:bg-neutral-50"}`}
                     >
+                      {isTodayKey && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-x-2 top-0 h-[3px] rounded-b-full bg-[#ffc93c]"
+                        />
+                      )}
                       <span
                         className={`flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold transition sm:self-start ${
                           isSelected
                             ? "bg-neutral-950 text-white"
                             : isTodayKey
-                            ? "bg-rose-100 text-rose-700"
+                            ? "cal-today bg-[#ffc93c] text-[#1b2431]"
                             : isCurrentMonth
                             ? "text-neutral-800"
                             : "text-neutral-300"
@@ -1492,7 +1524,7 @@ export default function CalendarPage() {
                   </div>
                 </button>
               ) : (
-                <div className="space-y-2.5">
+                <div key={selectedDate} className="cal-day-in space-y-2.5">
                   {selectedDayEvents.map((event) => renderEventCard(event))}
                 </div>
               )}
