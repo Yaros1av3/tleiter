@@ -300,6 +300,54 @@ async function handleSchedules(
   return total;
 }
 
+/*
+ * Человека добавили в задачу (ответственным или исполнителем): каждому приходит своё сообщение.
+ * Если человек записался сам («Беру»), ему ничего не отправляем.
+ */
+async function handleTaskMembers(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  queue: QueueRow[],
+  mutes: Map<string, Set<string>>,
+  includeActor: boolean,
+) {
+  const rows = queue.filter((r) => r.kind === "task_member");
+  const muted = mutes.get("task") ?? new Set<string>();
+  let total = 0;
+
+  for (const r of rows) {
+    try {
+      const itemId = Number(r.payload.item_id);
+      const memberId = Number(r.payload.member_id);
+      if (!itemId || !memberId) continue;
+
+      const [{ data: item }, { data: member }] = await Promise.all([
+        supabase.from("work_items").select("id, title, project_id").eq("id", itemId).maybeSingle(),
+        supabase.from("team_members").select("user_id, first_name").eq("id", memberId).maybeSingle(),
+      ]);
+
+      const uid = (member?.user_id as string | null) ?? null;
+      if (!item || !uid || muted.has(uid) || (!includeActor && uid === r.actor)) continue;
+
+      const { data: project } = item.project_id
+        ? await supabase.from("work_projects").select("title").eq("id", item.project_id).maybeSingle()
+        : { data: null };
+
+      total += await sendToUsers(supabase, [uid], {
+        title: "TLight — тебе задача",
+        body: `${member?.first_name ? member.first_name + ", т" : "Т"}ебя добавили в задачу «${cut(String(item.title))}»${
+          project?.title ? ` (${project.title})` : ""
+        }.`,
+        url: item.project_id ? `/work/${item.project_id}` : "/work",
+        tag: `task-member-${itemId}-${memberId}`,
+      });
+    } catch (err) {
+      console.error("notify task member error:", err);
+    }
+  }
+
+  return total;
+}
+
 export async function POST(request: NextRequest) {
   const secret = process.env.NOTIFY_SECRET;
   const given = request.headers.get("x-notify-secret");
@@ -360,6 +408,7 @@ export async function POST(request: NextRequest) {
   }
 
   let total = (await handleSchedules(supabase, queue, mutes, includeActor)) ?? 0;
+  total += await handleTaskMembers(supabase, queue, mutes, includeActor);
 
   for (const row of queue) {
     try {

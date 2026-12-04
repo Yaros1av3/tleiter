@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { sendToTeens } from "@/lib/teenPush";
 import {
   berlinToday,
   configurePush,
@@ -14,6 +13,18 @@ import {
   shortDate,
   userIdOfMember,
 } from "@/lib/pushServer";
+
+/* человек отключил категорию «Мои задачи» в настройках уведомлений */
+async function taskMuted(supabase: ReturnType<typeof getSupabaseAdmin>, userId: string) {
+  const { data } = await supabase
+    .from("notify_mutes")
+    .select("user_id")
+    .eq("user_id", userId)
+    .eq("category", "task")
+    .maybeSingle();
+
+  return Boolean(data);
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,86 +65,10 @@ export async function POST(request: NextRequest) {
 
   let sent = 0;
 
-  /* ---------- новое событие для подростков ---------- */
-  if (body.type === "teen-event") {
-    const admins = await getAdminIds(supabase);
-
-    if (!admins.includes(caller.id)) {
-      return NextResponse.json({ sent: 0 });
-    }
-
-    const { data: event } = await supabase
-      .from("events")
-      .select("id, title, start_at, location, show_teens")
-      .eq("id", Number(body.eventId))
-      .maybeSingle();
-
-    if (!event || !event.show_teens) return NextResponse.json({ sent: 0 });
-
-    const when = (locale: string) =>
-      new Date(event.start_at as string).toLocaleDateString(locale, {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        timeZone: "Europe/Berlin",
-      });
-
-    sent += await sendToTeens(supabase, (lang) => ({
-      title: lang === "ru" ? "TLight Teens — новое событие" : "TLight Teens — neuer Termin",
-      body: `${event.title} · ${when(lang === "ru" ? "ru-RU" : "de-DE")}`,
-      url: "/t",
-      tag: `teen-event-${event.id}`,
-    }));
-
-    return NextResponse.json({ sent });
-  }
-
   /* ---------- админ добавил человека в задачу ---------- */
   if (body.type === "task-member-added") {
-    const itemId = Number(body.itemId);
-    const memberId = Number(body.memberId);
-
-    const admins = await getAdminIds(supabase);
-
-    if (!admins.includes(caller.id)) {
-      return NextResponse.json({ sent: 0 });
-    }
-
-    const { data: link } = await supabase
-      .from("work_item_members")
-      .select("item_id")
-      .eq("item_id", itemId)
-      .eq("member_id", memberId)
-      .maybeSingle();
-
-    if (!link) return NextResponse.json({ sent: 0 });
-
-    const { data: item } = await supabase
-      .from("work_items")
-      .select("id, title, project_id")
-      .eq("id", itemId)
-      .maybeSingle();
-
-    if (!item) return NextResponse.json({ sent: 0 });
-
-    const { data: project } = await supabase
-      .from("work_projects")
-      .select("title")
-      .eq("id", item.project_id)
-      .maybeSingle();
-
-    const member = await userIdOfMember(supabase, memberId);
-
-    if (member.userId && member.userId !== caller.id) {
-      sent += await sendToUsers(supabase, [member.userId], {
-        title: "TLight — тебе задача",
-        body: `${member.firstName}, тебя добавили в задачу «${item.title}» (${project?.title ?? ""}).`,
-        url: `/work/${item.project_id}`,
-        tag: `task-added-${item.id}-${memberId}`,
-      });
-    }
-
-    return NextResponse.json({ sent });
+    /* теперь это делает база через очередь (notify_task_member): для всех исполнителей, без дублей */
+    return NextResponse.json({ sent: 0 });
   }
 
   /* ---------- 1–2) поставили в служение / сняли ---------- */
@@ -271,7 +206,7 @@ export async function POST(request: NextRequest) {
 
       const member = await userIdOfMember(supabase, item.assigned_to as number);
 
-      if (member.userId && member.userId !== caller.id) {
+      if (member.userId && member.userId !== caller.id && !(await taskMuted(supabase, member.userId))) {
         sent += await sendToUsers(supabase, [member.userId], {
           title: "TLight — тебе задача",
           body: `${member.firstName}, тебе назначена задача «${item.title}» (${projectTitle}).`,

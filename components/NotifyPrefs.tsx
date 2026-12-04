@@ -23,6 +23,13 @@ const CATS: Cat[] = [
     descDe: "Wenn ich eingeteilt, entfernt oder der Dienst verschoben wird",
   },
   {
+    key: "task",
+    ru: "Мои задачи",
+    de: "Meine Aufgaben",
+    descRu: "Когда мне дают задачу и за день до срока",
+    descDe: "Wenn ich eine Aufgabe bekomme und einen Tag vor der Frist",
+  },
+  {
     key: "event",
     ru: "Календарь",
     de: "Kalender",
