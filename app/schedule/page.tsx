@@ -310,11 +310,13 @@ export default function SchedulePage() {
           .select(
             "id, folder_id, title, file_name, material_type",
           )
+          .is("deleted_at", null)
           .order("title", { ascending: true }),
 
         supabase
           .from("material_folders")
-          .select("id, name, name_de, name_ru, parent_id"),
+          .select("id, name, name_de, name_ru, parent_id")
+          .is("deleted_at", null),
       ]);
 
     if (materialsResult.error) {
