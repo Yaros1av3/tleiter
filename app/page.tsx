@@ -24,7 +24,6 @@ import {
   MapPin,
   Users,
   UserRound,
-  UserCheck,
   ArrowUpDown,
   X,
 } from "lucide-react";
@@ -257,6 +256,37 @@ export default function Home() {
   const myTasks = useMyWorkTasks();
   const myService = useMyMember();
   const myTeenBirthdays = useMyTeenBirthdays();
+  const [pendingMarks, setPendingMarks] = useState<
+    { id: number; date: string; service: string }[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) return;
+
+        const res = await fetch("/api/teens-attendance?pending=1", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return;
+
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json.pending)) {
+          setPendingMarks(json.pending);
+        }
+      } catch {
+        /* сигнал необязателен, главная работает и без него */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const replacementRequests = useReplacementRequests();
 
   const t = translations[language];
@@ -816,19 +846,11 @@ export default function Home() {
       icon: BookOpen,
     },
     {
-      href: "/teens-cabinet",
+      href: "/rsvp",
       label: isRu ? "Кабинет подростков" : "Teens-Cabinet",
       description: isRu
-        ? "Кто зарегистрирован, успехи, доступ"
-        : "Wer registriert ist, Erfolge, Zugang",
-      icon: UserCheck,
-    },
-    {
-      href: "/rsvp",
-      label: isRu ? "Страница подростков" : "Teens-Seite",
-      description: isRu
-        ? "Что видят подростки и кто придёт"
-        : "Was Teens sehen und wer kommt",
+        ? "Кто пришёл, статистика и что видят подростки"
+        : "Anwesenheit, Statistik und Teens-Ansicht",
       icon: ClipboardList,
     },
     {
@@ -1006,7 +1028,7 @@ export default function Home() {
                 <MoreIcon size={22} />
               )}
 
-              {(reminder.needed || tripsReminder.needed || workNew.unread) && !moreOpen && (
+              {(reminder.needed || tripsReminder.needed || workNew.unread || pendingMarks.length > 0) && !moreOpen && (
                 <ReminderDot className="right-0 top-0" />
               )}
             </button>
@@ -1017,6 +1039,33 @@ export default function Home() {
         <div className="mx-auto w-full max-w-[760px] px-4 pb-28 sm:px-6">
           <InstallBanner isRu={isRu} />
           <WhatsNew isRu={isRu} />
+
+          {pendingMarks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => router.push(`/rsvp?entry=${pendingMarks[0].id}`)}
+              className="mb-4 flex w-full items-center justify-between gap-3 rounded-2xl bg-red-500 px-4 py-3.5 text-left text-white"
+            >
+              <span>
+                <span className="block text-[14px] font-bold">
+                  {isRu
+                    ? "Отметьте, кто был на уроке"
+                    : "Markiere, wer im Unterricht war"}
+                </span>
+                <span className="block text-[12px] text-white/80">
+                  {new Date(`${pendingMarks[0].date}T12:00:00`).toLocaleDateString(
+                    isRu ? "ru-RU" : "de-DE",
+                    { weekday: "long", day: "numeric", month: "long" },
+                  )}
+                  {" · "}
+                  {pendingMarks[0].service}
+                </span>
+              </span>
+              <span className="text-[13px] font-bold">
+                {isRu ? "Открыть" : "Öffnen"}
+              </span>
+            </button>
+          )}
 
           {!loading && (
             <TodayCard
@@ -2077,6 +2126,10 @@ export default function Home() {
                           )}
 
                         {item.href === "/work" && workNew.unread && (
+                          <ReminderDot className="-right-0.5 -top-0.5" />
+                        )}
+
+                        {item.href === "/rsvp" && pendingMarks.length > 0 && (
                           <ReminderDot className="-right-0.5 -top-0.5" />
                         )}
 
