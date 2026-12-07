@@ -108,7 +108,7 @@ export type Achievement = {
 };
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: "first", icon: "sprout", ru: "Первый шаг", de: "Erster Schritt", hintRu: "Отметься на первом уроке", hintDe: "Trag dich für den ersten Unterricht ein", done: (s) => s.total >= 1 },
+  { id: "first", icon: "sprout", ru: "Первый шаг", de: "Erster Schritt", hintRu: "Побывай на первом уроке", hintDe: "Sei beim ersten Unterricht dabei", done: (s) => s.total >= 1 },
   { id: "s3", icon: "flame", ru: "Три подряд", de: "Drei in Folge", hintRu: "3 урока подряд", hintDe: "3 Unterrichte in Folge", done: (s) => s.best >= 3 },
   { id: "s5", icon: "zap", ru: "Пять подряд", de: "Fünf in Folge", hintRu: "5 уроков подряд", hintDe: "5 Unterrichte in Folge", done: (s) => s.best >= 5 },
   { id: "t5", icon: "book", ru: "Пять уроков", de: "Fünf Unterrichte", hintRu: "Всего 5 уроков", hintDe: "Insgesamt 5 Unterrichte", done: (s) => s.total >= 5 },

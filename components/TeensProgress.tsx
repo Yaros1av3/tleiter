@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Award, BookOpen, ChevronDown, Compass, Crown, Flame, Shield, Sprout, Star, Trophy, Zap } from "lucide-react";
+import { Award, BookOpen, ChevronDown, Compass, Crown, Flame, Heart, Shield, Sprout, Star, Trophy, Zap } from "lucide-react";
 
 import {
   ACHIEVEMENTS,
@@ -19,7 +19,8 @@ const TX = {
   de: {
     series: "Serie",
     weeks: (n: number) => (n === 1 ? "Unterricht in Folge" : "Unterrichte in Folge"),
-    startHint: "Trag dich für den Unterricht ein und starte deine Serie.",
+    startHint: "Komm zum Unterricht. Wenn das Team dich markiert, startet deine Serie.",
+    awardsTitle: "Auszeichnungen vom Team",
     broken: "Die Serie ist unterbrochen. Starte eine neue.",
     best: "Rekord",
     lessons: "Unterrichte",
@@ -36,7 +37,8 @@ const TX = {
   ru: {
     series: "Серия",
     weeks: (n: number) => (n % 10 === 1 && n % 100 !== 11 ? "урок подряд" : "урока подряд"),
-    startHint: "Отметься на уроке и начни свою серию.",
+    startHint: "Приходи на урок. Когда служитель тебя отметит, начнётся твоя серия.",
+    awardsTitle: "Награды от служителей",
     broken: "Серия прервалась. Начни новую.",
     best: "Рекорд",
     lessons: "Уроков",
@@ -267,6 +269,53 @@ export function ProgressCard({ lang, history, lessonDates, today }: { lang: Lang
             {t.best}: {stats.best}
           </p>
         )}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- награды от служителей ---------- */
+
+export type TeenAward = {
+  id: number;
+  title_de: string | null;
+  title_ru: string | null;
+  note: string | null;
+  icon: string;
+  created_at: string;
+};
+
+const AWARD_MAP = { star: Star, heart: Heart, trophy: Trophy, flame: Flame, shield: Shield, crown: Crown, sprout: Sprout, zap: Zap } as const;
+
+export function AwardsCard({ lang, awards }: { lang: Lang; awards: TeenAward[] }) {
+  const t = TX[lang];
+
+  if (awards.length === 0) return null;
+
+  return (
+    <section className="tp-up mt-4 rounded-[22px] border border-[#e9e3d3] bg-white p-4" style={{ animationDelay: "130ms" }}>
+      <h2 className="flex items-center gap-2 text-[15px] font-extrabold">
+        <Heart size={17} className="text-[#9a6b00]" />
+        {t.awardsTitle}
+      </h2>
+
+      <div className="mt-3 space-y-2">
+        {awards.map((award) => {
+          const Icon = AWARD_MAP[award.icon as keyof typeof AWARD_MAP] ?? Star;
+          const title = lang === "ru" ? award.title_ru || award.title_de : award.title_de || award.title_ru;
+
+          return (
+            <div key={award.id} className="flex items-start gap-3 rounded-2xl bg-[#fff8e1] p-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b2431] text-[#ffc93c]">
+                <Icon size={19} strokeWidth={2.2} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-extrabold leading-tight">{title}</span>
+                {award.note && <span className="mt-0.5 block text-[12px] leading-4 text-[#7a7466]">{award.note}</span>}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

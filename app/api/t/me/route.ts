@@ -41,7 +41,30 @@ export async function GET(request: NextRequest) {
       .order("schedule_date", { ascending: true })
       .limit(500);
 
-    // отметки подростка: по привязке к базе и по имени (для старых отметок без привязки)
+    /*
+     * Серия и уровни считаются только по отметкам служителей «действительно был»
+     * (lesson_attendance). Записи «я буду» (lesson_rsvp) нужны только для будущих уроков.
+     */
+    let attended: string[] = [];
+    const { data: marks } = await sb.from("lesson_attendance").select("schedule_entry_id").eq("participant_id", p.id);
+    const markIds = (marks ?? []).map((row) => row.schedule_entry_id as number);
+
+    if (markIds.length > 0) {
+      const { data: entries } = await sb
+        .from("schedule_entries")
+        .select("id, schedule_date, entry_type")
+        .in("id", markIds);
+
+      attended = Array.from(
+        new Set(
+          (entries ?? [])
+            .filter((entry) => entry.entry_type === "lesson")
+            .map((entry) => entry.schedule_date as string),
+        ),
+      ).sort();
+    }
+
+    // будущие уроки, на которые подросток записался
     const rsvpIds = new Set<number>();
 
     if (p.teen_id) {
@@ -57,7 +80,6 @@ export async function GET(request: NextRequest) {
       .ilike("last_name", escapeLike(p.last_name));
     for (const row of byName ?? []) rsvpIds.add(row.schedule_entry_id as number);
 
-    let attended: string[] = [];
     const going: number[] = [];
 
     if (rsvpIds.size > 0) {
@@ -67,12 +89,16 @@ export async function GET(request: NextRequest) {
         .in("id", Array.from(rsvpIds));
 
       for (const entry of entries ?? []) {
-        if (entry.entry_type !== "lesson") continue;
-        attended.push(entry.schedule_date as string);
-        if ((entry.schedule_date as string) >= today) going.push(entry.id as number);
+        if (entry.entry_type === "lesson" && (entry.schedule_date as string) >= today) going.push(entry.id as number);
       }
-      attended = Array.from(new Set(attended)).sort();
     }
+
+    const { data: awardRows } = await sb
+      .from("teen_awards")
+      .select("id, title_de, title_ru, note, icon, created_at")
+      .eq("participant_id", p.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
 
     return NextResponse.json(
       {
@@ -88,6 +114,7 @@ export async function GET(request: NextRequest) {
         lessonDates: (lessons ?? []).map((l) => l.schedule_date as string).filter((d) => d <= today),
         attended,
         going,
+        awards: awardRows ?? [],
       },
       { headers: { "Cache-Control": "no-store" } },
     );

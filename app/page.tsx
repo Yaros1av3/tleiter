@@ -24,6 +24,7 @@ import {
   MapPin,
   Users,
   UserRound,
+  UserCheck,
   ArrowUpDown,
   X,
 } from "lucide-react";
@@ -813,6 +814,14 @@ export default function Home() {
         ? "Задания, участники и проверка"
         : "Aufgaben, Teilnehmer und Prüfung",
       icon: BookOpen,
+    },
+    {
+      href: "/teens-cabinet",
+      label: isRu ? "Кабинет подростков" : "Teens-Cabinet",
+      description: isRu
+        ? "Кто зарегистрирован, успехи, доступ"
+        : "Wer registriert ist, Erfolge, Zugang",
+      icon: UserCheck,
     },
     {
       href: "/rsvp",

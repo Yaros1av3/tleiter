@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarOff,
   BookOpen,
@@ -16,6 +16,7 @@ import {
   MapPin,
   Download,
   Flame,
+  Gamepad2,
   Home as HomeIcon,
   LogOut,
   Lightbulb,
@@ -34,11 +35,13 @@ import TeensHint, { resetHints } from "@/components/TeensHint";
 import TeensFeedback from "@/components/TeensFeedback";
 import {
   AchievementsCard,
+  AwardsCard,
   CelebrationLayer,
   ProgressCard,
   TeensAnimStyles,
   VerseCard,
   type Celebration,
+  type TeenAward,
 } from "@/components/TeensProgress";
 import { ACHIEVEMENTS, berlinToday, computeStats, levelOf } from "@/lib/teensProgress";
 
@@ -73,10 +76,11 @@ type MeInfo = {
   lessonDates: string[];
   attended: string[];
   going: number[];
+  awards?: TeenAward[];
   birthDate?: string | null;
 };
 
-type Tab = "home" | "me";
+type Tab = "home" | "games" | "me";
 
 type Notice = {
   id: number;
@@ -147,7 +151,9 @@ const TEXT = {
     locale: "de-DE",
     hello: "Hallo",
     tabHome: "Start",
-    tabChallenge: "Challenge",
+    tabGames: "Spiele",
+    gamesTitle: "Spiele kommen bald",
+    gamesText: "Wir bauen gerade Spiele für dich. Schau bald wieder vorbei!",
     tabMe: "Ich",
     settings: "Einstellungen",
     service: "Gottesdienst",
@@ -212,7 +218,9 @@ const TEXT = {
     locale: "ru-RU",
     hello: "Привет",
     tabHome: "Главная",
-    tabChallenge: "Челлендж",
+    tabGames: "Игры",
+    gamesTitle: "Игры скоро появятся",
+    gamesText: "Мы готовим для тебя игры. Загляни сюда чуть позже!",
     tabMe: "Я",
     settings: "Настройки",
     service: "Служение",
@@ -288,6 +296,8 @@ export default function TeensHub() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rsvpError, setRsvpError] = useState(false);
   const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const prevAttended = useRef<string[] | null>(null);
+  const prevAwards = useRef<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hintsKey, setHintsKey] = useState(0);
   const [hintsDone, setHintsDone] = useState(false);
@@ -339,11 +349,47 @@ export default function TeensHub() {
         return;
       }
 
+      const attendedNow = data.attended ?? [];
+      const lessonDatesNow = data.lessonDates ?? [];
+      const awardsNow = data.awards ?? [];
+
+      /* праздник, когда служитель отметил подростка или выдал награду */
+      const today = berlinToday();
+      const prev = prevAttended.current;
+
+      if (prev && attendedNow.length > prev.length) {
+        const before = computeStats(prev, lessonDatesNow, today);
+        const after = computeStats(attendedNow, lessonDatesNow, today);
+        const levelAfter = levelOf(after.xp);
+        const newAch = ACHIEVEMENTS.filter((a) => a.done(after) && !a.done(before));
+        const ru = data.participant.lang === "ru";
+
+        if (levelAfter.index > levelOf(before.xp).index) {
+          setCelebration({ id: Date.now(), kind: "level", title: ru ? levelAfter.current.ru : levelAfter.current.de });
+        } else if (newAch.length > 0) {
+          setCelebration({ id: Date.now(), kind: "ach", title: ru ? newAch[0].ru : newAch[0].de });
+        } else {
+          setCelebration({ id: Date.now(), kind: "start", title: ru ? `${after.streak} в серии` : `${after.streak} in Folge` });
+        }
+      } else if (prevAwards.current !== null && awardsNow.length > prevAwards.current) {
+        const newest = awardsNow[0];
+        const ru = data.participant.lang === "ru";
+        setCelebration({
+          id: Date.now(),
+          kind: "ach",
+          title: (ru ? newest.title_ru || newest.title_de : newest.title_de || newest.title_ru) ?? "",
+        });
+      }
+
+      prevAttended.current = attendedNow;
+      prevAwards.current = awardsNow.length;
+
       setMe({
         participant: data.participant,
-        lessonDates: data.lessonDates ?? [],
-        attended: data.attended ?? [],
+        lessonDates: lessonDatesNow,
+        attended: attendedNow,
         going: data.going ?? [],
+        awards: awardsNow,
         birthDate: data.birthDate ?? null,
       });
 
@@ -463,25 +509,6 @@ export default function TeensHub() {
         setRsvpError(true);
         setBusyId(null);
         return;
-      }
-
-      if (on) {
-        const before = computeStats(me.attended, me.lessonDates, today);
-        const after = computeStats([...me.attended, lesson.date], me.lessonDates, today);
-        const levelAfter = levelOf(after.xp);
-        const newAch = ACHIEVEMENTS.filter((a) => a.done(after) && !a.done(before));
-
-        if (levelAfter.index > levelOf(before.xp).index) {
-          setCelebration({ id: Date.now(), kind: "level", title: lang === "ru" ? levelAfter.current.ru : levelAfter.current.de });
-        } else if (newAch.length > 0) {
-          setCelebration({ id: Date.now(), kind: "ach", title: lang === "ru" ? newAch[0].ru : newAch[0].de });
-        } else {
-          setCelebration({
-            id: Date.now(),
-            kind: "start",
-            title: lang === "ru" ? `${after.streak} в серии` : `${after.streak} in Folge`,
-          });
-        }
       }
 
       await Promise.all([loadMe(service), load()]);
@@ -1104,6 +1131,16 @@ export default function TeensHub() {
   );
 
   /* ---------- вкладка «Я» ---------- */
+  const games = (
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#ffc93c] text-[#1b2431]">
+        <Gamepad2 className="h-9 w-9" strokeWidth={2} />
+      </div>
+      <h2 className="text-xl font-extrabold text-[#1b2431]">{t.gamesTitle}</h2>
+      <p className="mt-2 max-w-xs text-sm text-[#7a7466]">{t.gamesText}</p>
+    </div>
+  );
+
   const mine = (
     <>
       <div className="tp-up mt-5 flex items-center gap-4">
@@ -1121,6 +1158,7 @@ export default function TeensHub() {
       <TeensHint key={`level-${hintsKey}`} id="level" lang={lang} text={t.hintLevel} className="mt-4" />
       <ProgressCard lang={lang} history={me.attended} lessonDates={me.lessonDates} today={today} />
       <AchievementsCard lang={lang} history={me.attended} lessonDates={me.lessonDates} today={today} />
+      <AwardsCard lang={lang} awards={me.awards ?? []} />
       {!standalone && (
         <button
           type="button"
@@ -1291,7 +1329,7 @@ export default function TeensHub() {
         )}
 
           <div key={tab} className={tab === "home" ? "tp-tab-l" : "tp-tab-r"}>
-            {tab === "home" ? home : mine}
+            {tab === "home" ? home : tab === "games" ? games : mine}
           </div>
         </div>
       </main>
@@ -1309,12 +1347,16 @@ export default function TeensHub() {
             {t.tabHome}
           </button>
 
-          <a href="/t/bc" className="flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-bold text-[#a8a393]">
-            <span className="flex h-7 w-12 items-center justify-center rounded-full">
-              <BookOpen className="h-[18px] w-[18px]" strokeWidth={2.1} />
+          <button
+            type="button"
+            onClick={() => setTab("games")}
+            className={`flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-bold ${tab === "games" ? "text-[#1b2431]" : "text-[#a8a393]"}`}
+          >
+            <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${tab === "games" ? "bg-[#ffc93c]" : ""}`}>
+              <Gamepad2 className="h-[18px] w-[18px]" strokeWidth={2.1} />
             </span>
-            {t.tabChallenge}
-          </a>
+            {t.tabGames}
+          </button>
 
           <button
             type="button"
