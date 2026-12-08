@@ -44,6 +44,7 @@ import {
   type TeenAward,
 } from "@/components/TeensProgress";
 import { ACHIEVEMENTS, berlinToday, computeStats, levelOf } from "@/lib/teensProgress";
+import { AbsenceDialog, StreakFix, type PastLesson } from "@/components/TeensStreakFix";
 
 type Lang = "de" | "ru";
 type Service = "10:00" | "12:30";
@@ -76,6 +77,8 @@ type MeInfo = {
   lessonDates: string[];
   attended: string[];
   going: number[];
+  absences?: { entry_id: number; status: string; reason: string | null }[];
+  past?: PastLesson[];
   awards?: TeenAward[];
   birthDate?: string | null;
 };
@@ -295,6 +298,7 @@ export default function TeensHub() {
   const [tab, setTab] = useState<Tab>("home");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rsvpError, setRsvpError] = useState(false);
+  const [absenceFor, setAbsenceFor] = useState<number | null>(null);
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const prevAttended = useRef<string[] | null>(null);
   const prevAwards = useRef<number | null>(null);
@@ -389,6 +393,8 @@ export default function TeensHub() {
         lessonDates: lessonDatesNow,
         attended: attendedNow,
         going: data.going ?? [],
+        absences: data.absences ?? [],
+        past: data.past ?? [],
         awards: awardsNow,
         birthDate: data.birthDate ?? null,
       });
@@ -997,7 +1003,7 @@ export default function TeensHub() {
                           <button
                             type="button"
                             disabled={busyId === lesson.id}
-                            onClick={() => setGoing(lesson, false)}
+                            onClick={() => setAbsenceFor(lesson.id)}
                             className="h-9 rounded-full border border-[#1b2431]/25 px-4 text-[12px] font-bold disabled:opacity-50"
                           >
                             {t.cancel}
@@ -1014,6 +1020,34 @@ export default function TeensHub() {
                         </button>
                       )}
 
+                      {!done && !(me.absences ?? []).some((a) => a.entry_id === lesson.id) && (
+                        <button
+                          type="button"
+                          onClick={() => setAbsenceFor(lesson.id)}
+                          className="mt-2.5 w-full text-center text-[12px] font-semibold text-[#8a8678] underline"
+                        >
+                          {lang === "ru" ? "Не смогу прийти" : "Ich kann nicht kommen"}
+                        </button>
+                      )}
+
+                      {(me.absences ?? [])
+                        .filter((a) => a.entry_id === lesson.id)
+                        .map((a) => (
+                          <p key={a.entry_id} className="mt-2.5 rounded-xl bg-white px-3 py-2 text-[12px] font-semibold text-[#6f5a1a]">
+                            {a.status === "excused"
+                              ? lang === "ru"
+                                ? "Причина принята, серия сохранится"
+                                : "Grund akzeptiert, deine Serie bleibt"
+                              : a.status === "declined"
+                                ? lang === "ru"
+                                  ? "Причина не засчитана"
+                                  : "Grund nicht gezählt"
+                                : lang === "ru"
+                                  ? "Причина отправлена, служитель посмотрит"
+                                  : "Grund gesendet, ein Leiter schaut es an"}
+                          </p>
+                        ))}
+
                       {rsvpError && <p className="mt-2 text-[12px] font-semibold text-red-600">{t.error}</p>}
 
                       {lesson.going > 0 && (
@@ -1027,6 +1061,25 @@ export default function TeensHub() {
                 );
               })}
             </div>
+          )}
+
+          {absenceFor != null && (
+            <AbsenceDialog
+              lang={lang}
+              entryId={absenceFor}
+              onClose={() => setAbsenceFor(null)}
+              onDone={() => {
+                if (service) void Promise.all([loadMe(service), load()]);
+              }}
+              onJustCancel={
+                goingSet.has(absenceFor)
+                  ? () => {
+                      const target = myLessons.find((l) => l.id === absenceFor);
+                      if (target) void setGoing(target, false);
+                    }
+                  : undefined
+              }
+            />
           )}
 
           <VerseCard lang={lang} today={today} />
@@ -1157,6 +1210,7 @@ export default function TeensHub() {
 
       <TeensHint key={`level-${hintsKey}`} id="level" lang={lang} text={t.hintLevel} className="mt-4" />
       <ProgressCard lang={lang} history={me.attended} lessonDates={me.lessonDates} today={today} />
+      <StreakFix lang={lang} past={me.past ?? []} onChanged={() => service && loadMe(service)} />
       <AchievementsCard lang={lang} history={me.attended} lessonDates={me.lessonDates} today={today} />
       <AwardsCard lang={lang} awards={me.awards ?? []} />
       {!standalone && (

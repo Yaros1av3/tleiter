@@ -222,6 +222,12 @@ export async function POST(req: Request) {
   }
 
   await sb.from("lesson_attendance_done").delete().eq("schedule_entry_id", entryId);
+  await sb
+    .from("lesson_attendance")
+    .update({ marked_by: staff.userId })
+    .eq("schedule_entry_id", entryId)
+    .in("participant_id", validIds)
+    .is("marked_by", null);
 
   const { error } = await sb.from("lesson_attendance").upsert(
     validIds.map((pid) => ({ schedule_entry_id: entryId, participant_id: pid, marked_by: staff.userId })),

@@ -70,6 +70,8 @@ type Lesson = {
   mine: boolean;
   rsvp: RsvpRow[];
   marked: number[];
+  selfMarked: number[];
+  absences: { id: number; participant_id: number; reason: string | null; status: string }[];
   none: boolean;
   started: boolean;
   needs_mark: boolean;
@@ -336,6 +338,83 @@ export default function TeensCabinetUnifiedPage() {
       setData(before);
       toast.error(t("Не удалось сохранить.", "Speichern fehlgeschlagen."));
     }
+  }
+
+  async function decideAbsence(lessonId: number, absenceId: number, status: string) {
+    if (!data) return;
+
+    const before = data;
+
+    setData({
+      ...data,
+      lessons: data.lessons.map((lesson) =>
+        lesson.id === lessonId
+          ? {
+              ...lesson,
+              absences: lesson.absences.map((a) => (a.id === absenceId ? { ...a, status } : a)),
+            }
+          : lesson,
+      ),
+    });
+
+    const { ok } = await bcCall("POST", "/api/teens-absence", { id: absenceId, status });
+
+    if (!ok) {
+      setData(before);
+      toast.error(t("Не удалось сохранить.", "Speichern fehlgeschlagen."));
+    }
+  }
+
+  function Absences({ lesson }: { lesson: Lesson }) {
+    if (lesson.absences.length === 0) return null;
+
+    const nameOf = (pid: number) => {
+      const p = data?.participants.find((x) => x.id === pid);
+      return p ? personName(p) : "?";
+    };
+
+    return (
+      <div className="mb-3">
+        <p className={`${label} mb-1`}>{t("Не смогут, причины", "Absagen mit Grund")}</p>
+        <ul className="divide-y divide-[#f0ebdc] rounded-2xl border border-[#f0ebdc]">
+          {lesson.absences.map((a) => (
+            <li key={a.id} className="px-3 py-2.5">
+              <p className="text-[14px] font-semibold">{nameOf(a.participant_id)}</p>
+              {a.reason && <p className="mt-0.5 text-[13px] leading-5 text-[#6f6a5c]">{a.reason}</p>}
+
+              <div className="mt-2 flex gap-2">
+                {(
+                  [
+                    ["excused", t("Уважительная", "Gültig")],
+                    ["declined", t("Нет", "Nein")],
+                  ] as [string, string][]
+                ).map(([status, text]) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => decideAbsence(lesson.id, a.id, a.status === status ? "pending" : status)}
+                    className={`h-8 rounded-full px-3.5 text-[12px] font-bold ${
+                      a.status === status
+                        ? status === "excused"
+                          ? "bg-emerald-500 text-white"
+                          : "bg-[#1b2431] text-white"
+                        : "border border-[#e2dcc8] text-[#6f6a5c]"
+                    }`}
+                  >
+                    {text}
+                  </button>
+                ))}
+                {a.status === "pending" && (
+                  <span className="self-center text-[11px] font-semibold text-red-500">
+                    {t("ждёт решения", "wartet auf Entscheidung")}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   }
 
   async function removeRsvp(lessonId: number, rsvpId: number) {
@@ -654,6 +733,8 @@ export default function TeensCabinetUnifiedPage() {
           </button>
         )}
 
+        <Absences lesson={lesson} />
+
         {noneAllowed &&
           (lesson.none ? (
             <div className="mb-3 flex items-center justify-between rounded-xl bg-[#f3f1ea] px-4 py-3">
@@ -734,9 +815,13 @@ export default function TeensCabinetUnifiedPage() {
                         {personName(p)}
                       </span>
                       <span className="block text-[11px] text-[#9a9585]">
-                        {signedUp
-                          ? t("записался", "angemeldet")
-                          : t("не записывался", "nicht angemeldet")}
+                        {on && lesson.selfMarked.includes(p.id)
+                          ? t("отметил сам", "selbst markiert")
+                          : lesson.absences.some((a) => a.participant_id === p.id && a.status === "excused")
+                            ? t("уважительная причина", "gültiger Grund")
+                            : signedUp
+                              ? t("записался", "angemeldet")
+                              : t("не записывался", "nicht angemeldet")}
                       </span>
                     </span>
 
@@ -792,6 +877,8 @@ export default function TeensCabinetUnifiedPage() {
               : t("Не назначены", "Nicht festgelegt")}
           </p>
         </div>
+
+        <Absences lesson={lesson} />
 
         <div>
           <p className={label}>{t("Подростки видят", "Teens sehen")}</p>

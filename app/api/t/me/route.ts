@@ -51,8 +51,9 @@ export async function GET(request: NextRequest) {
      * (lesson_attendance). Записи «я буду» (lesson_rsvp) нужны только для будущих уроков.
      */
     let attended: string[] = [];
-    const { data: marks } = await sb.from("lesson_attendance").select("schedule_entry_id").eq("participant_id", p.id);
+    const { data: marks } = await sb.from("lesson_attendance").select("schedule_entry_id, marked_by").eq("participant_id", p.id);
     const markIds = (marks ?? []).map((row) => row.schedule_entry_id as number);
+    const selfIds = new Set((marks ?? []).filter((row) => row.marked_by == null).map((row) => row.schedule_entry_id as number));
 
     if (markIds.length > 0) {
       const { data: entries } = await sb
@@ -98,6 +99,40 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    /* причины отсутствия: уважительные уроки серию не рвут */
+    const { data: absenceRows } = await sb
+      .from("lesson_absence")
+      .select("schedule_entry_id, status, reason")
+      .eq("participant_id", p.id);
+
+    const absences = (absenceRows ?? []).map((row) => ({
+      entry_id: Number(row.schedule_entry_id),
+      status: String(row.status),
+      reason: (row.reason as string | null) ?? null,
+    }));
+
+    const excusedIds = new Set(absences.filter((a) => a.status === "excused").map((a) => a.entry_id));
+    const attendedSet = new Set(attended);
+
+    const lessonDates = (lessons ?? [])
+      .filter((l) => !(excusedIds.has(Number(l.id)) && !attendedSet.has(l.schedule_date as string)))
+      .map((l) => l.schedule_date as string)
+      .filter((d) => d <= today);
+
+    /* последние 8 недель: для «исправить серию» */
+    const since = new Date(Date.now() - 56 * 86400000).toISOString().slice(0, 10);
+    const markSet = new Set(markIds);
+    const past = (lessons ?? [])
+      .filter((l) => (l.schedule_date as string) <= today && (l.schedule_date as string) >= since)
+      .map((l) => ({
+        id: Number(l.id),
+        date: l.schedule_date as string,
+        attended: markSet.has(Number(l.id)),
+        self: selfIds.has(Number(l.id)),
+        absence: absences.find((a) => a.entry_id === Number(l.id))?.status ?? null,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+
     const { data: awardRows } = await sb
       .from("teen_awards")
       .select("id, title_de, title_ru, note, icon, created_at")
@@ -116,9 +151,11 @@ export async function GET(request: NextRequest) {
           avatar_url: p.avatar_url,
         },
         birthDate,
-        lessonDates: (lessons ?? []).map((l) => l.schedule_date as string).filter((d) => d <= today),
+        lessonDates,
         attended,
         going,
+        absences,
+        past,
         awards: awardRows ?? [],
       },
       { headers: { "Cache-Control": "no-store" } },

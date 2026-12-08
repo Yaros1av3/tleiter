@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     participants = await fetchAll(sb, "bc_participants", baseCols);
   }
 
-  const [entries, rsvps, team, seasonRes, teensCount, attendRows, awardRows] = await Promise.all([
+  const [entries, rsvps, team, seasonRes, teensCount, attendRows, absenceRows, awardRows] = await Promise.all([
     fetchAll(sb, "schedule_entries", "id, schedule_date, service_time", (q) =>
       q.eq("entry_type", "lesson").gte("schedule_date", from),
     ),
@@ -63,6 +63,7 @@ export async function GET(req: Request) {
     sb.from("bc_seasons").select("id, title_de, title_ru").eq("status", "active").maybeSingle(),
     sb.from("teens").select("id", { count: "exact", head: true }),
     fetchAll(sb, "lesson_attendance", "schedule_entry_id, participant_id"),
+    fetchAll(sb, "lesson_absence", "schedule_entry_id, participant_id, status").catch(() => [] as Row[]),
     fetchAll(sb, "teen_awards", "id, participant_id, title_de, title_ru, note, icon, given_by_name, created_at"),
   ]);
 
@@ -71,6 +72,16 @@ export async function GET(req: Request) {
   for (const r of attendRows) {
     const k = Number(r.participant_id);
     attendByPid.set(k, [...(attendByPid.get(k) ?? []), Number(r.schedule_entry_id)]);
+  }
+
+  /* уважительные причины: такие уроки серию не рвут */
+  const excusedByPid = new Map<number, Set<number>>();
+  for (const r of absenceRows) {
+    if (r.status !== "excused") continue;
+    const k = Number(r.participant_id);
+    const set = excusedByPid.get(k) ?? new Set<number>();
+    set.add(Number(r.schedule_entry_id));
+    excusedByPid.set(k, set);
   }
 
   const awardsByPid = new Map<number, Row[]>();
@@ -169,7 +180,12 @@ export async function GET(req: Request) {
 
     const service = serviceCount["12:30"] > serviceCount["10:00"] ? "12:30" : "10:00";
     const attended = Array.from(attendedSet).sort();
-    const lessonDates = Array.from(lessonDatesByService[service]).sort();
+    const excusedDates = new Set<string>();
+    for (const entryId of excusedByPid.get(Number(p.id)) ?? []) {
+      const info = entryInfo.get(entryId);
+      if (info && !attendedSet.has(info.date)) excusedDates.add(info.date);
+    }
+    const lessonDates = Array.from(lessonDatesByService[service]).filter((d) => !excusedDates.has(d)).sort();
     const stats = computeStats(attended, lessonDates, today);
     const pts = pointsByPid.get(Number(p.id)) ?? null;
     const noShows = Array.from(rsvpPast).filter((d) => !attendedSet.has(d)).length;

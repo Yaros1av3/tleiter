@@ -64,10 +64,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ me: { isAdmin: staff.isAdmin, memberId: staff.memberId }, today, lessons: [], participants });
   }
 
-  const [{ data: rsvpRows }, { data: markRows }, { data: linkRows }] = await Promise.all([
+  const [{ data: rsvpRows }, { data: markRows }, { data: linkRows }, { data: absRows }] = await Promise.all([
     sb.from("lesson_rsvp").select("id, schedule_entry_id, first_name, last_name, teen_id").in("schedule_entry_id", ids),
-    sb.from("lesson_attendance").select("schedule_entry_id, participant_id").in("schedule_entry_id", ids),
+    sb.from("lesson_attendance").select("schedule_entry_id, participant_id, marked_by").in("schedule_entry_id", ids),
     sb.from("schedule_entry_members").select("schedule_entry_id, team_member_id").in("schedule_entry_id", ids),
+    sb.from("lesson_absence").select("id, schedule_entry_id, participant_id, reason, status").in("schedule_entry_id", ids),
   ]);
 
   const { data: doneRows } = await sb
@@ -109,6 +110,17 @@ export async function GET(req: Request) {
       }));
 
     const marked = (markRows ?? []).filter((m) => Number(m.schedule_entry_id) === id).map((m) => Number(m.participant_id));
+    const selfMarked = (markRows ?? [])
+      .filter((m) => Number(m.schedule_entry_id) === id && m.marked_by == null)
+      .map((m) => Number(m.participant_id));
+    const absences = (absRows ?? [])
+      .filter((a) => Number(a.schedule_entry_id) === id)
+      .map((a) => ({
+        id: Number(a.id),
+        participant_id: Number(a.participant_id),
+        reason: (a.reason as string | null) ?? null,
+        status: String(a.status),
+      }));
     const links = (linkRows ?? []).filter((l) => Number(l.schedule_entry_id) === id).map((l) => Number(l.team_member_id));
     const started = lessonStarted(date, service, today, nowHm);
 
@@ -126,6 +138,8 @@ export async function GET(req: Request) {
       mine: staff.memberId != null && links.includes(staff.memberId),
       rsvp,
       marked,
+      selfMarked,
+      absences,
       none: noneSet.has(id),
       started,
       needs_mark: started && marked.length === 0 && !noneSet.has(id) && participants.length > 0 && date >= addDays(today, -14),
