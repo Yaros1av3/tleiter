@@ -72,11 +72,6 @@ export function useAvailabilityReminder() {
   const check = useCallback(async () => {
     const now = new Date();
 
-    if (!isReminderWindow(now)) {
-      setNeeded(false);
-      return;
-    }
-
     try {
       const {
         data: { user },
@@ -101,6 +96,12 @@ export function useAvailabilityReminder() {
       }
 
       setExempt(false);
+
+      /* вне периода напоминаний форму не требуем, но «не служит» узнаём всегда */
+      if (!isReminderWindow(now)) {
+        setNeeded(false);
+        return;
+      }
 
       const sundays = getSundaysOfMonth(getNextMonth(now));
 
