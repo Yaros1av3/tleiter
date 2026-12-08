@@ -24,132 +24,51 @@ export type UpdateEntry = {
 
 export const UPDATES: UpdateEntry[] = [
   {
-    id: "2026-11-25",
-    date: "2026-11-25",
+    id: "2026-12-08",
+    date: "2026-12-08",
     push: true,
     title: {
-      ru: "Новый раздел T-Camp и удобное меню",
-      de: "Neuer Bereich T-Camp und praktisches Menü",
+      ru: "Кабинет подростков: отметки, причины, протоколы",
+      de: "Teens-Cabinet: Anwesenheit, Gründe, Protokolle",
     },
     pushBody: {
-      ru: "В меню «Ещё» появился раздел T-Camp для подготовки лагеря. Загляни.",
-      de: "Im Menü „Mehr“ gibt es den neuen Bereich T-Camp für die Camp-Vorbereitung. Schau rein.",
+      ru: "Страница подростков и кабинет теперь вместе, а служитель получает сигнал отметить, кто был. Загляни.",
+      de: "Teens-Seite und Cabinet sind jetzt vereint, und Mitarbeiter bekommen ein Signal zur Anwesenheit. Schau rein.",
     },
     items: [
       {
-        title: { ru: "T-Camp: подготовка лагеря", de: "T-Camp: Camp-Vorbereitung" },
+        title: { ru: "Важно: отмечайте, кто был", de: "Wichtig: Anwesenheit markieren" },
         text: {
-          ru: "Команда лагеря и обязанности, расписание по часам, регистрация подростков по отдельной ссылке, отряды и домики, материалы (PDF, презентации, документы) и отметка о заезде: приехал, карта, деньги. Видят все служители.",
-          de: "Camp-Team und Aufgaben, Tagesplan nach Uhrzeit, Anmeldung der Jugendlichen über einen eigenen Link, Gruppen und Hütten, Materialien (PDF, Präsentationen, Dokumente) und Anreise-Check: angekommen, Karte, Kasse. Alle Mitarbeiter können es sehen.",
+          ru: "Подростки начали пользоваться приложением и нажимают «Я буду» на урок. Но серия посещений и награды засчитываются только после подтверждения лидером. Во время или после урока откройте «Кабинет подростков», найдите урок и отметьте тех, кто действительно пришёл. Без этой отметки у подростка серия не растёт. Пожалуйста, не забывайте это делать: за серию посещений ребята со временем получат награды.",
+          de: "Die Teens nutzen jetzt die App und tippen „Ich komme“ für den Unterricht. Serie und Belohnungen zählen aber erst, wenn ein Leiter die Anwesenheit bestätigt. Öffne während oder nach dem Unterricht das „Teens-Cabinet“, such den Unterricht und markiere alle, die wirklich da waren. Ohne diese Markierung wächst die Serie nicht. Bitte nicht vergessen: Für ihre Serie bekommen die Teens mit der Zeit Belohnungen.",
         },
       },
       {
-        title: { ru: "Меню под себя", de: "Menü nach Wunsch" },
+        title: { ru: "Одна страница «Кабинет подростков»", de: "Eine Seite „Teens-Cabinet“" },
         text: {
-          ru: "В меню «Ещё» нажми «Порядок» и поставь наверх разделы, которыми пользуешься чаще всего, в том числе T-Camp. Порядок виден только тебе.",
-          de: "Tippe im Menü „Mehr“ auf „Ordnen“ und setze die Bereiche, die du am häufigsten nutzt, nach oben, auch T-Camp. Die Reihenfolge sieht nur du.",
-        },
-      },
-    ],
-  },
-  {
-    id: "2026-11-24",
-    date: "2026-11-24",
-    push: true,
-    title: {
-      ru: "Своё меню и доп. задания в Bibel-Challenge",
-      de: "Eigenes Menü und Extra-Aufgaben im Bibel-Challenge",
-    },
-    pushBody: {
-      ru: "Теперь можно самому выбрать порядок разделов в меню «Ещё». Загляни.",
-      de: "Du kannst die Reihenfolge der Bereiche im Menü „Mehr“ jetzt selbst festlegen. Schau rein.",
-    },
-    items: [
-      {
-        title: { ru: "Меню под себя", de: "Menü nach Wunsch" },
-        text: {
-          ru: "В меню «Ещё» нажми «Порядок» и поставь наверх разделы, которыми пользуешься чаще всего. Порядок виден только тебе и сохраняется на всех твоих устройствах.",
-          de: "Tippe im Menü „Mehr“ auf „Ordnen“ und setze die Bereiche, die du am häufigsten nutzt, nach oben. Die Reihenfolge sieht nur du und sie gilt auf all deinen Geräten.",
+          ru: "Уроки, подростки и то, что видят подростки, теперь в одном месте. Отмечайте, кто был на уроке, одним касанием. Если никого не было, нажмите «Никто не пришёл». В списке видны только подростки нужного служения (10:00 или 12:30).",
+          de: "Unterrichte, Teens und die Teens-Ansicht sind jetzt an einem Ort. Anwesenheit mit einem Tipp markieren. Wenn niemand da war, „Niemand war da“ wählen. Es erscheinen nur Teens des jeweiligen Gottesdienstes (10:00 oder 12:30).",
         },
       },
       {
-        title: { ru: "Доп. задания в Bibel-Challenge", de: "Extra-Aufgaben im Bibel-Challenge" },
+        title: { ru: "Сигнал, если не отмечено", de: "Signal bei fehlender Anwesenheit" },
         text: {
-          ru: "У подростков появились дополнительные задания: выученные стихи (+20 баллов, их отмечает служитель) и сторис со стихом (+10 баллов, один в день).",
-          de: "Die Jugendlichen haben jetzt Extra-Aufgaben: gelernte Verse (+20 Punkte, vom Mitarbeiter eingetragen) und eine Story mit Bibelvers (+10 Punkte, eine pro Tag).",
-        },
-      },
-    ],
-  },
-  {
-    id: "2026-11-13",
-    date: "2026-11-13",
-    push: true,
-    title: {
-      ru: "Роли и права в команде",
-      de: "Rollen und Rechte im Team",
-    },
-    pushBody: {
-      ru: "На странице «Команда» появились роли с цветами и правами. Загляни.",
-      de: "Auf der Seite „Team“ gibt es jetzt Rollen mit Farben und Rechten. Schau rein.",
-    },
-    items: [
-      {
-        title: { ru: "Свои роли", de: "Eigene Rollen" },
-        text: {
-          ru: "Админ может создать роль со своим названием и цветом и назначить её человеку. Роль видна цветной плашкой в карточке человека.",
-          de: "Admins können eine Rolle mit eigenem Namen und eigener Farbe erstellen und einer Person zuweisen. Die Rolle erscheint als farbiges Label in der Karte.",
+          ru: "Если ты служишь на уроке и никого не отметил, на главной появится красная плашка, а на «Ещё» красная точка. Также придёт push.",
+          de: "Wenn du im Unterricht dienst und niemand markiert ist, erscheint auf der Startseite ein rotes Banner und bei „Mehr“ ein roter Punkt. Dazu kommt eine Push-Nachricht.",
         },
       },
       {
-        title: { ru: "Права для ролей", de: "Rechte für Rollen" },
+        title: { ru: "Причины и серия подростков", de: "Gründe und Serie der Teens" },
         text: {
-          ru: "Роли можно дать дополнительные права, например управлять поездками или удалять идеи. Так не нужно делать каждого админом.",
-          de: "Rollen können zusätzliche Rechte bekommen, z. B. Fahrten verwalten oder Ideen löschen. So muss nicht jeder Admin werden.",
+          ru: "Подросток может написать причину, почему не смог прийти. Если причина уважительная и ты это подтвердил, серия сохраняется. События вместо урока серию не сбивают.",
+          de: "Teens können schreiben, warum sie nicht kommen konnten. Ist der Grund gültig und du bestätigst es, bleibt die Serie erhalten. Termine statt Unterricht unterbrechen die Serie nicht.",
         },
       },
       {
-        title: { ru: "Страница подростков", de: "Seite für Jugendliche" },
+        title: { ru: "T-Camp: протоколы и просмотр файлов", de: "T-Camp: Protokolle und Dateivorschau" },
         text: {
-          ru: "Если в воскресенье нет урока (например, подростки в зале), подростки теперь видят это с причиной.",
-          de: "Wenn an einem Sonntag kein Unterricht ist (z. B. Jugendliche im Saal), sehen die Jugendlichen das jetzt mit Begründung.",
-        },
-      },
-    ],
-  },
-  {
-    id: "2026-11-10",
-    date: "2026-11-10",
-    push: true,
-    title: {
-      ru: "Новые разделы в TLight",
-      de: "Neue Bereiche in TLight",
-    },
-    pushBody: {
-      ru: "Появились страница подростков и Bibel-Challenge. Загляни, что нового.",
-      de: "Neu: Jugendseite und Bibel-Challenge. Schau rein, was es Neues gibt.",
-    },
-    items: [
-      {
-        title: { ru: "Страница подростков", de: "Seite für Jugendliche" },
-        text: {
-          ru: "Отдельная страница для наших подростков: ближайшие уроки и события, отметка «буду на уроке» и уведомления. Сделали её, чтобы подростки сами видели, что и когда проходит, а нам не приходилось каждый раз писать это в чатах.",
-          de: "Eine eigene Seite für unsere Jugendlichen: kommende Unterrichte und Termine, die Anmeldung „Ich komme“ und Benachrichtigungen. So sehen die Jugendlichen selbst, was wann stattfindet, und wir müssen es nicht jedes Mal in Chats schreiben.",
-        },
-      },
-      {
-        title: { ru: "Bibel-Challenge", de: "Bibel-Challenge" },
-        text: {
-          ru: "Теперь наш библейский челлендж живёт здесь, в TLight. Каждый день подросток получает задание, сдаёт ответ, зарабатывает баллы и звания и соревнуется в рейтинге, а за большой результат получает подарок. Служители создают сезоны и задания, проверяют ответы и видят своих подростков: раздел «Ещё» → Bibel-Challenge. Цель: приучить подростков к ежедневному чтению Библии и поддерживать их в этом.",
-          de: "Unsere Bibel-Challenge läuft jetzt hier in TLight. Jeden Tag bekommt der Jugendliche eine Aufgabe, gibt seine Antwort ab, sammelt Punkte und Ränge und tritt im Ranking an, für ein großes Ergebnis gibt es ein Geschenk. Mitarbeiter erstellen Saisons und Aufgaben, prüfen Antworten und sehen ihre Jugendlichen: Bereich „Mehr“ → Bibel-Challenge. Ziel: Jugendliche zum täglichen Bibellesen ermutigen und sie dabei begleiten.",
-        },
-      },
-      {
-        soon: true,
-        title: { ru: "Дни рождения", de: "Geburtstage" },
-        text: {
-          ru: "Страница ещё в разработке. Как только наша база подростков будет полностью обновлена, мы распределим их между служителями, чтобы каждый знал, кого поздравлять.",
-          de: "Die Seite ist noch in Arbeit. Sobald unsere Datenbank der Jugendlichen vollständig aktualisiert ist, verteilen wir sie auf die Mitarbeiter, damit jeder weiß, wem er gratulieren darf.",
+          ru: "В лагере появилась вкладка «Протоколы» для записей встреч: что обсудили, к чему пришли, кто что делает. Материалы лагеря (фото, PDF, документы, таблицы) теперь открываются прямо в приложении.",
+          de: "Im Camp gibt es den Reiter „Protokolle“ für Besprechungen: was besprochen wurde, was beschlossen ist, wer was macht. Camp-Materialien (Fotos, PDF, Dokumente, Tabellen) lassen sich jetzt direkt in der App öffnen.",
         },
       },
     ],
