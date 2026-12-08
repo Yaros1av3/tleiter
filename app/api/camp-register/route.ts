@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { BUCKET, randomId, safeExt } from "@/lib/campsServer";
-import { REG_FIELDS, isEmailLike, isPhoneLike } from "@/lib/campReg";
+import { REG_FIELDS, isEmailLike, isPhoneLike, resolveForm, type AnswerValue, type FormField, type StoredAnswer } from "@/lib/campReg";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const sb = getSupabaseAdmin();
   const { data: camp } = await sb
     .from("camps")
-    .select("id, title, theme, start_date, end_date, location, price, reg_open, reg_deadline, reg_intro_ru, reg_intro_de")
+    .select("id, title, theme, start_date, end_date, location, price, reg_open, reg_deadline, reg_intro_ru, reg_intro_de, reg_form")
     .eq("reg_slug", slug)
     .maybeSingle();
   if (!camp) return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -62,6 +62,7 @@ export async function GET(req: Request) {
       deadline: camp.reg_deadline,
     },
     open: Boolean(camp.reg_open) && !closedByDate,
+    form: resolveForm(camp.reg_form),
     documents,
   });
 }
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
   const sb = getSupabaseAdmin();
   const { data: camp } = await sb
     .from("camps")
-    .select("id, max_participants, reg_open, reg_deadline")
+    .select("id, max_participants, reg_open, reg_deadline, reg_form")
     .eq("reg_slug", clean(body.slug, 40))
     .maybeSingle();
   if (!camp) return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -86,22 +87,22 @@ export async function POST(req: Request) {
   if (!camp.reg_open || (camp.reg_deadline && camp.reg_deadline < today))
     return NextResponse.json({ error: "closed" }, { status: 403 });
 
-  const first = clean(body.first_name, 60);
-  const last = clean(body.last_name, 60);
-  const birth = clean(body.birth_date, 10);
-  const gender = body.gender === "m" || body.gender === "f" ? body.gender : null;
-  const phone = clean(body.phone, 30);
-  const parentPhone = clean(body.parent_phone, 30);
-  const parentName = clean(body.parent_name, 100);
-  const email = clean(body.email, 120);
+  const form = resolveForm(camp.reg_form).filter((f) => f.enabled);
+  const values = (body.values && typeof body.values === "object" ? body.values : {}) as Record<string, unknown>;
 
-  if (!first || !last) return NextResponse.json({ error: "name" }, { status: 400 });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return NextResponse.json({ error: "birth" }, { status: 400 });
-  if (!gender) return NextResponse.json({ error: "gender" }, { status: 400 });
-  if (!parentName || !isPhoneLike(parentPhone)) return NextResponse.json({ error: "parent" }, { status: 400 });
-  if (phone && !isPhoneLike(phone)) return NextResponse.json({ error: "phone" }, { status: 400 });
-  if (email && !isEmailLike(email)) return NextResponse.json({ error: "email" }, { status: 400 });
-  if (body.rules_accepted !== true) return NextResponse.json({ error: "rules" }, { status: 400 });
+  const fail = (key: string, error: string) => NextResponse.json({ error, key }, { status: 400 });
+
+  /* проверяем каждое включённое поле по настройкам формы */
+  const parsed = new Map<string, AnswerValue | null>();
+  for (const field of form) {
+    const checked = checkField(field, values[field.key]);
+    if (checked.error) return fail(field.key, checked.error);
+    parsed.set(field.key, checked.value);
+  }
+
+  const first = String(parsed.get("first_name") ?? "");
+  const last = String(parsed.get("last_name") ?? "");
+  if (!first || !last) return fail("first_name", "name");
 
   // документы, которые нужно загрузить
   const { data: docs } = await sb
@@ -130,15 +131,22 @@ export async function POST(req: Request) {
 
   const row: Record<string, unknown> = { camp_id: camp.id, status, lang: body.lang === "ru" ? "ru" : "de" };
   for (const key of REG_FIELDS) {
-    const v = body[key];
+    const v = parsed.get(key);
     if (key === "photo_consent" || key === "rules_accepted") row[key] = v === true;
-    else if (key === "birth_date") row[key] = birth;
-    else if (key === "gender") row[key] = gender;
-    else if (key === "can_swim") row[key] = ["yes", "limited", "no"].includes(String(v)) ? v : null;
-    else row[key] = clean(v, key === "notes" || key === "health_notes" || key === "allergies" || key === "medications" ? 600 : 120) || null;
+    else row[key] = v === undefined || v === null || v === "" ? null : v;
   }
   row.first_name = first;
   row.last_name = last;
+
+  /* ответы на добавленные организатором вопросы */
+  const answers: Record<string, StoredAnswer> = {};
+  for (const field of form) {
+    if (field.builtin) continue;
+    const v = parsed.get(field.key);
+    if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) continue;
+    answers[field.key] = { l: field.label, v };
+  }
+  row.answers = answers;
 
   const { data: reg, error } = await sb.from("camp_registrations").insert(row).select("id").single();
   if (error || !reg) return NextResponse.json({ error: "db" }, { status: 500 });
@@ -157,4 +165,57 @@ export async function POST(req: Request) {
     uploads.push({ document_id: f.document_id, path, token: signed.data.token });
   }
   return NextResponse.json({ ok: true, status, uploads });
+}
+
+/* Проверка одного поля формы. Возвращает очищенное значение или код ошибки. */
+function checkField(field: FormField, raw: unknown): { value: AnswerValue | null; error?: string } {
+  const empty = raw === undefined || raw === null || raw === "" || raw === false || (Array.isArray(raw) && raw.length === 0);
+  const maxLen = field.type === "textarea" ? 600 : 160;
+
+  if (field.type === "checkbox") {
+    const on = raw === true;
+    if (field.required && !on) return { value: null, error: "required" };
+    return { value: on };
+  }
+
+  if (empty) return { value: null, error: field.required ? "required" : undefined };
+
+  switch (field.type) {
+    case "text":
+    case "textarea": {
+      const v = clean(raw, maxLen);
+      return v ? { value: v } : { value: null, error: field.required ? "required" : undefined };
+    }
+    case "phone": {
+      const v = clean(raw, 30);
+      return isPhoneLike(v) ? { value: v } : { value: null, error: "phone" };
+    }
+    case "email": {
+      const v = clean(raw, 120);
+      return isEmailLike(v) ? { value: v } : { value: null, error: "email" };
+    }
+    case "date": {
+      const v = clean(raw, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return { value: null, error: "date" };
+      const d = new Date(`${v}T12:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? { value: v } : { value: null, error: "date" };
+    }
+    case "number": {
+      const v = clean(raw, 20).replace(",", ".");
+      return v !== "" && Number.isFinite(Number(v)) ? { value: v } : { value: null, error: "number" };
+    }
+    case "yesno":
+      return raw === "yes" || raw === "no" ? { value: String(raw) } : { value: null, error: "required" };
+    case "choice": {
+      const v = clean(raw, 60);
+      return field.options?.some((o) => o.value === v) ? { value: v } : { value: null, error: "required" };
+    }
+    case "multi": {
+      const list = (Array.isArray(raw) ? raw : []).map((x) => clean(x, 60)).filter((x) => field.options?.some((o) => o.value === x));
+      const uniq = Array.from(new Set(list));
+      return uniq.length > 0 ? { value: uniq } : { value: null, error: field.required ? "required" : undefined };
+    }
+    default:
+      return { value: null };
+  }
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { BUCKET, getCampStaff, inScope, randomId, safeExt } from "@/lib/campsServer";
-import { REG_FIELDS } from "@/lib/campReg";
+import { REG_FIELDS, resolveForm } from "@/lib/campReg";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
   if (!(await inScope(staff, [{ camp: campId }]))) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const [campR, docsR, regsR] = await Promise.all([
-    sb.from("camps").select("id, reg_open, reg_deadline, reg_intro_ru, reg_intro_de, reg_slug").eq("id", campId).maybeSingle(),
+    sb.from("camps").select("id, reg_open, reg_deadline, reg_intro_ru, reg_intro_de, reg_slug, reg_form").eq("id", campId).maybeSingle(),
     sb.from("camp_documents").select("*").eq("camp_id", campId).order("sort").order("id"),
     sb.from("camp_registrations").select("*").eq("camp_id", campId).order("created_at", { ascending: false }),
   ]);
@@ -98,10 +98,17 @@ export async function POST(req: Request) {
       const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Boolean);
       checks.push({ table: "camp_registrations", ids });
     }
-    const needsCamp = action === "settings_save" || action === "doc_save" || (action === "reg_save" && !id);
+    const needsCamp = action === "settings_save" || action === "form_save" || action === "doc_save" || (action === "reg_save" && !id);
     if ((needsCamp && body.camp_id === undefined) || !(await inScope(staff, checks))) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
+  }
+
+  if (action === "form_save") {
+    /* сохраняем только то, что прошло проверку: стандартные поля + корректные свои вопросы */
+    const clean = resolveForm(body.reg_form);
+    const { error } = await sb.from("camps").update({ reg_form: clean }).eq("id", Number(body.camp_id));
+    return error ? NextResponse.json({ error: "db" }, { status: 500 }) : NextResponse.json({ ok: true, form: clean });
   }
 
   if (action === "settings_save") {

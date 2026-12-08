@@ -23,7 +23,8 @@ import {
 
 import { supabase } from "@/lib/supabase";
 import DatePicker from "@/components/DatePicker";
-import { REG_STATUS, SHIRT_SIZES, SWIM, ageOn, type RegStatus } from "@/lib/campReg";
+import CampFormBuilder from "@/components/CampFormBuilder";
+import { REG_STATUS, SHIRT_SIZES, SWIM, ageOn, answerText, resolveForm, type FormField, type RegStatus, type StoredAnswer } from "@/lib/campReg";
 
 /* ===================== ТИПЫ ===================== */
 
@@ -53,6 +54,7 @@ type Reg = {
   rules_accepted: boolean;
   internal_note: string | null;
   paid_amount: number | null;
+  answers?: Record<string, StoredAnswer> | null;
   created_at: string;
   files_count?: number;
 };
@@ -74,6 +76,7 @@ type Settings = {
   reg_intro_ru: string | null;
   reg_intro_de: string | null;
   reg_slug: string | null;
+  reg_form?: unknown;
 };
 
 type RegFile = { id: number; document_id: number | null; file_name: string | null; url: string | null };
@@ -195,6 +198,7 @@ export default function CampRegistration({
   const [copied, setCopied] = useState(false);
 
   const [settingsForm, setSettingsForm] = useState<Settings | null>(null);
+  const [builderOpen, setBuilderOpen] = useState(false);
   const [docForm, setDocForm] = useState<(Partial<Doc> & { file?: File | null; removeFile?: boolean }) | null>(null);
   const [detail, setDetail] = useState<Reg | null>(null);
   const [detailFiles, setDetailFiles] = useState<RegFile[]>([]);
@@ -203,7 +207,7 @@ export default function CampRegistration({
   const load = useCallback(async () => {
     const { ok, data } = await api<{ settings?: Settings; documents?: Doc[]; registrations?: Reg[] }>("GET", `?camp_id=${campId}`);
     if (!ok) {
-      setError(t("Не удалось загрузить. Проверь, что выполнен camps-2.sql и есть право T-Camp.", "Laden fehlgeschlagen. Ist camps-2.sql ausgeführt und das Recht T-Camp vorhanden?"));
+      setError(t("Не удалось загрузить. Проверь, что выполнен camps-2.sql и есть право T-Camps.", "Laden fehlgeschlagen. Ist camps-2.sql ausgeführt und das Recht T-Camps vorhanden?"));
       setLoading(false);
       return;
     }
@@ -249,6 +253,12 @@ export default function CampRegistration({
     setSettings({ ...settings, reg_open: next });
     await api("POST", "", { action: "settings_save", camp_id: campId, reg_open: next, reg_deadline: settings.reg_deadline, reg_intro_ru: settings.reg_intro_ru, reg_intro_de: settings.reg_intro_de });
     void load();
+  }
+
+  async function saveForm(form: FormField[]) {
+    const { ok } = await api("POST", "", { action: "form_save", camp_id: campId, reg_form: form });
+    if (ok) void load();
+    return ok;
   }
 
   async function saveSettings() {
@@ -334,7 +344,7 @@ export default function CampRegistration({
   if (!canManage) {
     return (
       <div className="mt-4 rounded-[20px] border border-dashed border-[#e2dcc8] bg-white/60 px-6 py-10 text-center text-[14px] text-[#5b5a50]">
-        {t("Регистрация и данные подростков доступны организаторам лагеря. Право «T-Camp» даёт админ в разделе Команда → Роли.", "Anmeldung und Teen-Daten sind für die Camp-Organisatoren sichtbar. Das Recht „T-Camp“ vergibt der Admin unter Team → Rollen.")}
+        {t("Регистрация и данные подростков доступны организаторам лагеря. Право «T-Camps» даёт админ в разделе Команда → Роли.", "Anmeldung und Teen-Daten sind für die Camp-Organisatoren sichtbar. Das Recht „T-Camps“ vergibt der Admin unter Team → Rollen.")}
       </div>
     );
   }
@@ -361,10 +371,16 @@ export default function CampRegistration({
               <Link2 size={16} className="text-[#9a6b00]" />
               {t("Форма регистрации", "Anmeldeformular")}
             </h3>
+            <div className="flex shrink-0 gap-2">
             <button type="button" onClick={() => setSettingsForm(settings)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#f3efe2] px-3.5 text-[12px] font-semibold text-[#5b5a50]">
               <Settings2 size={14} />
               {t("Настроить", "Einstellen")}
             </button>
+            <button type="button" onClick={() => setBuilderOpen(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#1b2431] px-3.5 text-[12px] font-semibold text-[#ffc93c]">
+              <Pencil size={14} />
+              {t("Вопросы", "Fragen")}
+            </button>
+            </div>
           </div>
           <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-[#faf8f3] px-3 py-2.5">
             <span className="min-w-0 flex-1 truncate text-[12px] text-[#5b5a50]">{link}</span>
@@ -507,6 +523,10 @@ export default function CampRegistration({
         </div>
       </section>
 
+      {builderOpen && settings && (
+        <CampFormBuilder initial={resolveForm(settings.reg_form)} isRu={isRu} onSave={saveForm} onClose={() => setBuilderOpen(false)} />
+      )}
+
       {/* ---------- настройки формы ---------- */}
       {settingsForm && (
         <Sheet title={t("Настройки формы", "Formular-Einstellungen")} onClose={() => setSettingsForm(null)}>
@@ -521,6 +541,17 @@ export default function CampRegistration({
             <Field label={t("Текст над формой, по-немецки", "Text über dem Formular, Deutsch")}>
               <textarea rows={4} className={inputCls} value={settingsForm.reg_intro_de ?? ""} onChange={(e) => setSettingsForm({ ...settingsForm, reg_intro_de: e.target.value })} />
             </Field>
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsForm(null);
+                setBuilderOpen(true);
+              }}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-white text-[14px] font-semibold ring-1 ring-[#ece6d3]"
+            >
+              <Pencil size={15} />
+              {t("Вопросы формы (конструктор)", "Formularfragen (Konstruktor)")}
+            </button>
             <Btn onClick={saveSettings} busy={busy}>
               {t("Сохранить", "Speichern")}
             </Btn>
@@ -626,6 +657,17 @@ export default function CampRegistration({
                 [t("Подана", "Eingegangen"), new Date(detail.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })],
               ]}
             />
+
+            {detail.answers && Object.keys(detail.answers).length > 0 && (
+              <InfoBlock
+                title={t("Ответы на дополнительные вопросы", "Antworten auf zusätzliche Fragen")}
+                rows={Object.entries(detail.answers).map(([key, a]) => {
+                  const field = resolveForm(settings?.reg_form).find((x) => x.key === key);
+                  const text = field ? answerText(a.v, field, isRu) : Array.isArray(a.v) ? a.v.join(", ") : typeof a.v === "boolean" ? (a.v ? t("Да", "Ja") : t("Нет", "Nein")) : String(a.v);
+                  return [isRu ? a.l.ru : a.l.de, text] as [string, string];
+                })}
+              />
+            )}
 
             {detailFiles.length > 0 && (
               <div className="rounded-[18px] border border-[#ece6d3] bg-white p-4">

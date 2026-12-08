@@ -1,10 +1,10 @@
 "use client";
 
-import { use, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCircle2, Download, FileUp, Loader2, MapPin, Tent, CalendarDays } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
-import { SHIRT_SIZES } from "@/lib/campReg";
+import { SECTIONS, isEmailLike, isPhoneLike, type AnswerValue, type FormField } from "@/lib/campReg";
 
 type Lang = "de" | "ru";
 
@@ -31,6 +31,7 @@ type Info = {
     deadline: string | null;
   };
   open: boolean;
+  form: FormField[];
   documents: Doc[];
 };
 
@@ -53,43 +54,47 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Label({ text, required, children }: { text: string; required?: boolean; children: ReactNode }) {
+function Label({ id, text, help, required, children }: { id?: string; text: string; help?: string; required?: boolean; children: ReactNode }) {
   return (
-    <label className="block">
+    <div id={id} className="block scroll-mt-24">
       <span className="mb-1.5 block text-[13px] font-semibold text-[#5b5a50]">
         {text}
         {required && <span className="text-[#c2410c]"> *</span>}
       </span>
+      {help && <span className="-mt-1 mb-1.5 block text-[12px] leading-snug text-[#8a8678]">{help}</span>}
       {children}
-    </label>
+    </div>
   );
 }
 
-function Chips<T extends string>({
+function Chips({
   value,
   options,
   onChange,
 }: {
-  value: T | "";
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
+  value: string[];
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={
-            "flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-bold transition " +
-            (value === o.value ? "bg-[#1b2431] text-white" : "bg-white text-[#5b5a50] ring-1 ring-[#e2dcc8]")
-          }
-        >
-          {value === o.value && <Check size={14} className="text-[#ffc93c]" />}
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const on = value.includes(o.value);
+        return (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            className={
+              "flex h-11 min-w-[64px] items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-bold transition " +
+              (on ? "bg-[#1b2431] text-white" : "bg-white text-[#5b5a50] ring-1 ring-[#e2dcc8]")
+            }
+          >
+            {on && <Check size={14} className="text-[#ffc93c]" />}
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -117,6 +122,94 @@ function Check2({ on, onChange, children }: { on: boolean; onChange: (v: boolean
   );
 }
 
+/* ===================== ЧЕРНОВИК: ответы и файлы остаются на устройстве ===================== */
+
+const DRAFT_TTL = 60 * 24 * 3600 * 1000;
+const draftKey = (slug: string) => `camp-draft:${slug}`;
+
+type Values = Record<string, AnswerValue>;
+
+function idb(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("camp-drafts", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("files");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbPut(key: string, file: File) {
+  const db = await idb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").put({ name: file.name, type: file.type, blob: file, at: Date.now() }, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  db.close();
+}
+
+async function idbGet(key: string): Promise<File | null> {
+  const db = await idb();
+  if (!db) return null;
+  const out = await new Promise<File | null>((resolve) => {
+    try {
+      const req = db.transaction("files").objectStore("files").get(key);
+      req.onsuccess = () => {
+        const r = req.result as { name: string; type: string; blob: Blob; at: number } | undefined;
+        resolve(r && Date.now() - r.at < DRAFT_TTL ? new File([r.blob], r.name, { type: r.type }) : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  db.close();
+  return out;
+}
+
+async function idbDel(prefix: string) {
+  const db = await idb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction("files", "readwrite");
+      const store = tx.objectStore("files");
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const c = req.result;
+        if (!c) return;
+        if (String(c.key).startsWith(prefix)) c.delete();
+        c.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  db.close();
+}
+
+function isoFromParts(d: string, m: string, y: string) {
+  const dd = Number(d);
+  const mm = Number(m);
+  const yy = Number(y);
+  if (!dd || !mm || yy < 1950) return "";
+  const iso = `${String(yy).padStart(4, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  const check = new Date(`${iso}T12:00:00Z`);
+  return !Number.isNaN(check.getTime()) && check.toISOString().slice(0, 10) === iso ? iso : "";
+}
+
 export default function CampRegisterPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
 
@@ -126,38 +219,17 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
   const [info, setInfo] = useState<Info | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
 
-  const [f, setF] = useState({
-    first_name: "",
-    last_name: "",
-    gender: "" as "" | "m" | "f",
-    bd: "",
-    bm: "",
-    by: "",
-    phone: "",
-    email: "",
-    city: "",
-    parent_name: "",
-    parent_phone: "",
-    from_group: "",
-    allergies: "",
-    medications: "",
-    health_notes: "",
-    diet: "",
-    can_swim: "" as "" | "yes" | "limited" | "no",
-    tshirt_size: "",
-    friend_wish: "",
-    notes: "",
-    photo_consent: false,
-    rules_accepted: false,
-    website: "",
-  });
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((cur) => ({ ...cur, [k]: v }));
+  const [values, setValues] = useState<Values>({});
+  const [website, setWebsite] = useState("");
+  const setVal = (key: string, v: AnswerValue) => setValues((cur) => ({ ...cur, [key]: v }));
 
   const [files, setFiles] = useState<Record<number, File | null>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<null | "new" | "waitlist">(null);
+  const [restored, setRestored] = useState(false);
   const openedAt = useRef(Date.now());
+  const draftLoaded = useRef(false);
 
   useEffect(() => {
     try {
@@ -181,6 +253,7 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
     }
   }
 
+  /* загрузка формы + возврат сохранённого черновика */
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -189,7 +262,36 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
       if (!res) return setState("error");
       if (res.status === 404) return setState("missing");
       if (!res.ok) return setState("error");
-      setInfo((await res.json()) as Info);
+      const data = (await res.json()) as Info;
+      if (!alive) return;
+
+      try {
+        const raw = localStorage.getItem(draftKey(slug));
+        if (raw) {
+          const draft = JSON.parse(raw) as { v?: Values; t?: number };
+          if (draft.v && draft.t && Date.now() - draft.t < DRAFT_TTL) {
+            setValues(draft.v);
+            setRestored(Object.keys(draft.v).length > 0);
+          }
+        }
+      } catch {
+        /* черновика нет или он повреждён */
+      }
+
+      const restoredFiles: Record<number, File | null> = {};
+      for (const d of data.documents) {
+        if (!d.needs_upload) continue;
+        const file = await idbGet(`${slug}:${d.id}`);
+        if (file) restoredFiles[d.id] = file;
+      }
+      if (!alive) return;
+      if (Object.keys(restoredFiles).length > 0) {
+        setFiles(restoredFiles);
+        setRestored(true);
+      }
+
+      draftLoaded.current = true;
+      setInfo(data);
       setState("ready");
     })();
     return () => {
@@ -197,46 +299,124 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
     };
   }, [slug]);
 
-  const birth = useMemo(() => {
-    const d = Number(f.bd);
-    const m = Number(f.bm);
-    const y = Number(f.by);
-    if (!d || !m || y < 1950) return "";
-    const iso = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const check = new Date(`${iso}T12:00:00Z`);
-    return !Number.isNaN(check.getTime()) && check.toISOString().slice(0, 10) === iso ? iso : "";
-  }, [f.bd, f.bm, f.by]);
+  /* автосохранение ответов */
+  useEffect(() => {
+    if (!draftLoaded.current || done) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey(slug), JSON.stringify({ v: values, t: Date.now() }));
+      } catch {
+        /* память браузера недоступна */
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [values, slug, done]);
 
-  const errText: Record<string, [string, string]> = {
-    name: ["Укажи имя и фамилию.", "Bitte Vor- und Nachnamen angeben."],
-    birth: ["Проверь дату рождения.", "Bitte das Geburtsdatum prüfen."],
-    gender: ["Выбери пол.", "Bitte Geschlecht wählen."],
-    parent: ["Укажи имя родителя и его телефон.", "Bitte Name und Telefonnummer eines Elternteils angeben."],
-    phone: ["Проверь номер телефона.", "Bitte die Telefonnummer prüfen."],
-    email: ["Проверь адрес почты.", "Bitte die E-Mail-Adresse prüfen."],
-    rules: ["Нужно согласие с правилами лагеря.", "Die Camp-Regeln müssen akzeptiert werden."],
-    files: ["Загрузи обязательные документы.", "Bitte die erforderlichen Dokumente hochladen."],
-    fast: ["Слишком быстро. Попробуй ещё раз.", "Zu schnell. Bitte noch einmal versuchen."],
-    closed: ["Приём заявок закрыт.", "Die Anmeldung ist geschlossen."],
-  };
+  function pickFile(docId: number, file: File | null) {
+    setFiles((cur) => ({ ...cur, [docId]: file }));
+    if (file) void idbPut(`${slug}:${docId}`, file);
+    else void idbDel(`${slug}:${docId}`);
+  }
+
+  async function clearDraft() {
+    if (!window.confirm(L("Очистить все ответы и файлы?", "Alle Antworten und Dateien löschen?"))) return;
+    try {
+      localStorage.removeItem(draftKey(slug));
+    } catch {
+      /* ignore */
+    }
+    await idbDel(`${slug}:`);
+    setValues({});
+    setFiles({});
+    setRestored(false);
+    setError("");
+  }
+
+  const fields = useMemo(() => (info?.form ?? []).filter((f) => f.enabled), [info]);
+
+  const labelOf = (f: FormField) => (lang === "ru" ? f.label.ru : f.label.de);
+  const helpOf = (f: FormField) => (f.help ? (lang === "ru" ? f.help.ru : f.help.de) : undefined);
+
+  const birthIso = useCallback(
+    () => isoFromParts(String(values.__bd ?? ""), String(values.__bm ?? ""), String(values.__by ?? "")),
+    [values],
+  );
+
+  /* значение поля для отправки и проверки */
+  const valueOf = useCallback(
+    (f: FormField): AnswerValue | undefined => (f.key === "birth_date" ? birthIso() : values[f.key]),
+    [values, birthIso],
+  );
+
+  function check(f: FormField): string | null {
+    const v = valueOf(f);
+    const empty = v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0);
+    if (f.type === "checkbox") return f.required && v !== true ? "required" : null;
+    if (empty) {
+      if (f.key === "birth_date" && (values.__bd || values.__bm || values.__by)) return "date";
+      return f.required ? "required" : null;
+    }
+    const s = String(v);
+    if (f.type === "phone" && !isPhoneLike(s)) return "phone";
+    if (f.type === "email" && !isEmailLike(s)) return "email";
+    if (f.type === "number" && !Number.isFinite(Number(s.replace(",", ".")))) return "number";
+    if (f.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(s)) return "date";
+    return null;
+  }
+
+  function codeText(code: string, f?: FormField): string {
+    const name = f ? labelOf(f).replace(/\s*\(.*\)\s*$/, "") : "";
+    switch (code) {
+      case "required":
+        return f?.type === "checkbox"
+          ? L("Нужно поставить галочку: ", "Bitte bestätigen: ") + name
+          : L("Заполни поле: ", "Bitte ausfüllen: ") + name;
+      case "phone":
+        return L("Проверь номер телефона: ", "Bitte die Telefonnummer prüfen: ") + name;
+      case "email":
+        return L("Проверь адрес почты: ", "Bitte die E-Mail-Adresse prüfen: ") + name;
+      case "date":
+        return L("Проверь дату: ", "Bitte das Datum prüfen: ") + name;
+      case "number":
+        return L("Нужно число: ", "Bitte eine Zahl eingeben: ") + name;
+      case "fast":
+        return L("Слишком быстро. Попробуй ещё раз.", "Zu schnell. Bitte noch einmal versuchen.");
+      case "closed":
+        return L("Приём заявок закрыт.", "Die Anmeldung ist geschlossen.");
+      case "files":
+        return L("Загрузи обязательные документы.", "Bitte die erforderlichen Dokumente hochladen.");
+      default:
+        return L("Не получилось. Попробуй ещё раз.", "Das hat nicht geklappt. Bitte noch einmal versuchen.");
+    }
+  }
+
+  function focusField(key: string) {
+    window.setTimeout(() => document.getElementById(`f-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }
 
   async function submit() {
     if (!info || busy) return;
     setError("");
-    const fail = (key: string) => {
-      const pair: [string, string] = errText[key] ?? ["Не получилось. Попробуй ещё раз.", "Das hat nicht geklappt. Bitte noch einmal versuchen."];
-      setError(L(pair[0], pair[1]));
-    };
 
-    if (!f.first_name.trim() || !f.last_name.trim()) return fail("name");
-    if (!f.gender) return fail("gender");
-    if (!birth) return fail("birth");
-    if (!f.parent_name.trim() || f.parent_phone.trim().length < 6) return fail("parent");
-    if (!f.rules_accepted) return fail("rules");
+    for (const f of fields) {
+      const code = check(f);
+      if (code) {
+        setError(codeText(code, f));
+        focusField(f.key);
+        return;
+      }
+    }
+
     for (const d of info.documents) {
-      if (d.needs_upload && d.required && !files[d.id]) return fail("files");
+      if (d.needs_upload && d.required && !files[d.id]) return setError(codeText("files"));
       const file = files[d.id];
       if (file && file.size > MAX_FILE) return setError(L("Файл слишком большой (максимум 10 МБ).", "Die Datei ist zu groß (maximal 10 MB)."));
+    }
+
+    const payload: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = valueOf(f);
+      if (v !== undefined) payload[f.key] = v;
     }
 
     setBusy(true);
@@ -248,27 +428,8 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
         slug,
         lang,
         elapsed: Math.round((Date.now() - openedAt.current) / 1000),
-        website: f.website,
-        first_name: f.first_name,
-        last_name: f.last_name,
-        birth_date: birth,
-        gender: f.gender,
-        phone: f.phone,
-        email: f.email,
-        city: f.city,
-        parent_name: f.parent_name,
-        parent_phone: f.parent_phone,
-        from_group: f.from_group,
-        allergies: f.allergies,
-        medications: f.medications,
-        health_notes: f.health_notes,
-        diet: f.diet,
-        can_swim: f.can_swim,
-        tshirt_size: f.tshirt_size,
-        friend_wish: f.friend_wish,
-        notes: f.notes,
-        photo_consent: f.photo_consent,
-        rules_accepted: f.rules_accepted,
+        website,
+        values: payload,
         files: chosen,
       }),
     }).catch(() => null);
@@ -276,7 +437,10 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
     if (!res || !res.ok) {
       setBusy(false);
       const j = res ? await res.json().catch(() => ({})) : {};
-      return fail(String(j.error ?? ""));
+      const field = fields.find((f) => f.key === j.key);
+      setError(codeText(String(j.error ?? ""), field));
+      if (field) focusField(field.key);
+      return;
     }
     const out = (await res.json()) as { status?: "new" | "waitlist"; uploads?: { document_id: number; path: string; token: string }[] };
 
@@ -289,6 +453,15 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
     }
     setBusy(false);
     setDone(out.status === "waitlist" ? "waitlist" : "new");
+
+    /* заявка принята: черновик больше не нужен */
+    try {
+      localStorage.removeItem(draftKey(slug));
+    } catch {
+      /* ignore */
+    }
+    void idbDel(`${slug}:`);
+
     if (failedUploads > 0)
       setError(L("Заявка принята, но некоторые файлы не загрузились. Отправь их служителям лично.", "Die Anmeldung ist angekommen, aber einige Dateien wurden nicht hochgeladen. Bitte sende sie den Mitarbeitern direkt."));
   }
@@ -300,6 +473,121 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
       ? `${fmtDate(camp.start_date, lang, { day: "numeric", month: "long" })} – ${fmtDate(camp.end_date, lang, { day: "numeric", month: "long", year: "numeric" })}`
       : fmtDate(camp.start_date, lang, { day: "numeric", month: "long", year: "numeric" })
     : "";
+
+  /* ---------- одно поле формы ---------- */
+  function renderField(f: FormField) {
+    const text = labelOf(f);
+    const help = helpOf(f);
+    const id = `f-${f.key}`;
+    const v = values[f.key];
+    const str = typeof v === "string" ? v : "";
+
+    if (f.type === "checkbox") {
+      return (
+        <div key={f.key} id={id} className="scroll-mt-24">
+          <Check2 on={v === true} onChange={(x) => setVal(f.key, x)}>
+            {text}
+            {f.required && <span className="text-[#c2410c]"> *</span>}
+          </Check2>
+        </div>
+      );
+    }
+
+    let control: ReactNode;
+
+    if (f.key === "birth_date") {
+      control = (
+        <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-2">
+          <input className={inputCls + " text-center"} inputMode="numeric" maxLength={2} placeholder={L("ДД", "TT")} value={String(values.__bd ?? "")} onChange={(e) => setVal("__bd", e.target.value.replace(/\D/g, ""))} />
+          <input className={inputCls + " text-center"} inputMode="numeric" maxLength={2} placeholder={L("ММ", "MM")} value={String(values.__bm ?? "")} onChange={(e) => setVal("__bm", e.target.value.replace(/\D/g, ""))} />
+          <input className={inputCls + " text-center"} inputMode="numeric" maxLength={4} placeholder={L("ГГГГ", "JJJJ")} value={String(values.__by ?? "")} onChange={(e) => setVal("__by", e.target.value.replace(/\D/g, ""))} />
+        </div>
+      );
+    } else if (f.type === "textarea") {
+      control = <textarea rows={3} className={inputCls} value={str} onChange={(e) => setVal(f.key, e.target.value)} />;
+    } else if (f.type === "choice" || f.type === "multi" || f.type === "yesno") {
+      const options =
+        f.type === "yesno"
+          ? [
+              { value: "yes", label: L("Да", "Ja") },
+              { value: "no", label: L("Нет", "Nein") },
+            ]
+          : (f.options ?? []).map((o) => ({ value: o.value, label: lang === "ru" ? o.ru : o.de }));
+      const current = Array.isArray(v) ? v : str ? [str] : [];
+      control = (
+        <Chips
+          value={current}
+          options={options}
+          onChange={(x) => {
+            if (f.type === "multi") setVal(f.key, current.includes(x) ? current.filter((y) => y !== x) : [...current, x]);
+            else setVal(f.key, current.includes(x) && !f.required ? "" : x);
+          }}
+        />
+      );
+    } else {
+      const type = f.type === "date" ? "date" : "text";
+      control = (
+        <input
+          className={inputCls}
+          type={type}
+          inputMode={f.type === "phone" ? "tel" : f.type === "email" ? "email" : f.type === "number" ? "decimal" : undefined}
+          autoComplete={
+            f.key === "first_name" ? "given-name" : f.key === "last_name" ? "family-name" : f.key === "city" ? "address-level2" : f.type === "email" ? "email" : undefined
+          }
+          placeholder={f.type === "phone" ? "+49" : undefined}
+          value={str}
+          onChange={(e) => setVal(f.key, e.target.value)}
+        />
+      );
+    }
+
+    return (
+      <Label key={f.key} id={id} text={text} help={help} required={f.required}>
+        {control}
+      </Label>
+    );
+  }
+
+  const docsCard =
+    info && info.documents.length > 0 ? (
+      <Card key="docs" title={L("Документы", "Dokumente")}>
+        {info.documents.map((d) => (
+          <div key={d.id} className="rounded-2xl bg-[#faf8f3] p-3.5">
+            <p className="text-[15px] font-bold">
+              {d.title}
+              {d.needs_upload && d.required && <span className="text-[#c2410c]"> *</span>}
+            </p>
+            {d.description && <p className="mt-1 text-[13px] leading-snug text-[#5b5a50]">{d.description}</p>}
+            {d.url && (
+              <a href={d.url} className="mt-2.5 inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[13px] font-bold ring-1 ring-[#e2dcc8]">
+                <Download size={15} />
+                {L("Скачать", "Herunterladen")}
+              </a>
+            )}
+            {d.needs_upload && (
+              <label className="mt-2.5 flex h-11 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 text-[14px] font-semibold ring-1 ring-[#e2dcc8]">
+                <FileUp size={16} className="shrink-0 text-[#9a6b00]" />
+                <span className="min-w-0 flex-1 truncate">{files[d.id]?.name ?? L("Загрузить заполненный документ", "Ausgefülltes Dokument hochladen")}</span>
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.heic,.doc,.docx" className="hidden" onChange={(e) => pickFile(d.id, e.target.files?.[0] ?? null)} />
+              </label>
+            )}
+          </div>
+        ))}
+      </Card>
+    ) : null;
+
+  const sectionCards: ReactNode[] = [];
+  for (const section of SECTIONS) {
+    if (section.id === "consent" && docsCard) sectionCards.push(docsCard);
+    const list = fields.filter((f) => f.section === section.id);
+    if (list.length === 0) continue;
+    sectionCards.push(
+      <Card key={section.id} title={lang === "ru" ? section.ru : section.de}>
+        {list.map(renderField)}
+      </Card>,
+    );
+  }
+  if (!SECTIONS.some((s) => s.id === "consent") && docsCard) sectionCards.push(docsCard);
 
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto overflow-x-hidden bg-[#faf8f3] text-[#1b2431] [overflow-wrap:anywhere]">
@@ -408,142 +696,25 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
                 tabIndex={-1}
                 autoComplete="off"
                 aria-hidden="true"
-                value={f.website}
-                onChange={(e) => set("website", e.target.value)}
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
                 className="absolute -left-[9999px] h-0 w-0 opacity-0"
               />
 
-              <Card title={L("О тебе", "Über dich")}>
-                <Label text={L("Имя", "Vorname")} required>
-                  <input className={inputCls} value={f.first_name} onChange={(e) => set("first_name", e.target.value)} autoComplete="given-name" />
-                </Label>
-                <Label text={L("Фамилия", "Nachname")} required>
-                  <input className={inputCls} value={f.last_name} onChange={(e) => set("last_name", e.target.value)} autoComplete="family-name" />
-                </Label>
-                <Label text={L("Пол", "Geschlecht")} required>
-                  <Chips
-                    value={f.gender}
-                    onChange={(v) => set("gender", v)}
-                    options={[
-                      { value: "m", label: L("Парень", "Junge") },
-                      { value: "f", label: L("Девушка", "Mädchen") },
-                    ]}
-                  />
-                </Label>
-                <Label text={L("Дата рождения", "Geburtsdatum")} required>
-                  <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-2">
-                    <input className={inputCls + " text-center"} inputMode="numeric" maxLength={2} placeholder={L("ДД", "TT")} value={f.bd} onChange={(e) => set("bd", e.target.value.replace(/\D/g, ""))} />
-                    <input className={inputCls + " text-center"} inputMode="numeric" maxLength={2} placeholder={L("ММ", "MM")} value={f.bm} onChange={(e) => set("bm", e.target.value.replace(/\D/g, ""))} />
-                    <input className={inputCls + " text-center"} inputMode="numeric" maxLength={4} placeholder={L("ГГГГ", "JJJJ")} value={f.by} onChange={(e) => set("by", e.target.value.replace(/\D/g, ""))} />
-                  </div>
-                </Label>
-                <Label text={L("Город", "Wohnort")}>
-                  <input className={inputCls} value={f.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" />
-                </Label>
-                <Label text={L("Твой телефон", "Deine Telefonnummer")}>
-                  <input className={inputCls} inputMode="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+49" />
-                </Label>
-                <Label text={L("Твоя почта", "Deine E-Mail")}>
-                  <input className={inputCls} inputMode="email" value={f.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" />
-                </Label>
-                <Label text={L("Из какой церкви или группы", "Aus welcher Gemeinde oder Gruppe")}>
-                  <input className={inputCls} value={f.from_group} onChange={(e) => set("from_group", e.target.value)} />
-                </Label>
-              </Card>
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#f1ecdc] px-4 py-2.5 text-[12px] leading-snug text-[#5b5a50]">
+                <span>
+                  {restored
+                    ? L("Мы вернули твои ответы. Можно продолжить с того места.", "Wir haben deine Antworten wiederhergestellt. Du kannst weitermachen.")
+                    : L("Ответы сохраняются на этом устройстве. Можно закрыть страницу и вернуться.", "Deine Antworten werden auf diesem Gerät gespeichert. Du kannst die Seite schließen und später weitermachen.")}
+                </span>
+                {Object.keys(values).length > 0 || Object.keys(files).length > 0 ? (
+                  <button type="button" onClick={clearDraft} className="shrink-0 font-bold underline">
+                    {L("Очистить", "Leeren")}
+                  </button>
+                ) : null}
+              </div>
 
-              <Card title={L("Родители", "Eltern")}>
-                <Label text={L("Имя родителя", "Name eines Elternteils")} required>
-                  <input className={inputCls} value={f.parent_name} onChange={(e) => set("parent_name", e.target.value)} />
-                </Label>
-                <Label text={L("Телефон родителя (на случай экстренной связи)", "Telefon der Eltern (für Notfälle)")} required>
-                  <input className={inputCls} inputMode="tel" value={f.parent_phone} onChange={(e) => set("parent_phone", e.target.value)} placeholder="+49" />
-                </Label>
-              </Card>
-
-              <Card title={L("Здоровье и питание", "Gesundheit und Essen")}>
-                <Label text={L("Аллергии", "Allergien")}>
-                  <textarea rows={2} className={inputCls} value={f.allergies} onChange={(e) => set("allergies", e.target.value)} placeholder={L("Если нет, оставь пустым", "Wenn keine, leer lassen")} />
-                </Label>
-                <Label text={L("Лекарства, которые нужно принимать", "Medikamente, die genommen werden müssen")}>
-                  <textarea rows={2} className={inputCls} value={f.medications} onChange={(e) => set("medications", e.target.value)} />
-                </Label>
-                <Label text={L("Другое, что важно знать о здоровье", "Weitere wichtige Gesundheitshinweise")}>
-                  <textarea rows={2} className={inputCls} value={f.health_notes} onChange={(e) => set("health_notes", e.target.value)} />
-                </Label>
-                <Label text={L("Особенности питания (вегетарианство и т.п.)", "Besonderheiten beim Essen (vegetarisch usw.)")}>
-                  <input className={inputCls} value={f.diet} onChange={(e) => set("diet", e.target.value)} />
-                </Label>
-                <Label text={L("Плавание", "Schwimmen")}>
-                  <Chips
-                    value={f.can_swim}
-                    onChange={(v) => set("can_swim", v)}
-                    options={[
-                      { value: "yes", label: L("Умею", "Ja") },
-                      { value: "limited", label: L("Неуверенно", "Unsicher") },
-                      { value: "no", label: L("Не умею", "Nein") },
-                    ]}
-                  />
-                </Label>
-              </Card>
-
-              <Card title={L("Для лагеря", "Fürs Camp")}>
-                <Label text={L("Размер футболки", "T-Shirt-Größe")}>
-                  <Chips value={f.tshirt_size} onChange={(v) => set("tshirt_size", v)} options={SHIRT_SIZES.map((s) => ({ value: s, label: s }))} />
-                </Label>
-                <Label text={L("С кем хочешь в один отряд", "Mit wem möchtest du in eine Gruppe")}>
-                  <input className={inputCls} value={f.friend_wish} onChange={(e) => set("friend_wish", e.target.value)} />
-                </Label>
-                <Label text={L("Что ещё нам важно знать", "Was wir sonst wissen sollten")}>
-                  <textarea rows={3} className={inputCls} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
-                </Label>
-              </Card>
-
-              {info.documents.length > 0 && (
-                <Card title={L("Документы", "Dokumente")}>
-                  {info.documents.map((d) => (
-                    <div key={d.id} className="rounded-2xl bg-[#faf8f3] p-3.5">
-                      <p className="text-[15px] font-bold">
-                        {d.title}
-                        {d.needs_upload && d.required && <span className="text-[#c2410c]"> *</span>}
-                      </p>
-                      {d.description && <p className="mt-1 text-[13px] leading-snug text-[#5b5a50]">{d.description}</p>}
-                      {d.url && (
-                        <a
-                          href={d.url}
-                          className="mt-2.5 inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[13px] font-bold ring-1 ring-[#e2dcc8]"
-                        >
-                          <Download size={15} />
-                          {L("Скачать", "Herunterladen")}
-                        </a>
-                      )}
-                      {d.needs_upload && (
-                        <label className="mt-2.5 flex h-11 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 text-[14px] font-semibold ring-1 ring-[#e2dcc8]">
-                          <FileUp size={16} className="shrink-0 text-[#9a6b00]" />
-                          <span className="min-w-0 flex-1 truncate">
-                            {files[d.id]?.name ?? L("Загрузить заполненный документ", "Ausgefülltes Dokument hochladen")}
-                          </span>
-                          <input
-                            type="file"
-                            accept=".pdf,.png,.jpg,.jpeg,.heic,.doc,.docx"
-                            className="hidden"
-                            onChange={(e) => setFiles((cur) => ({ ...cur, [d.id]: e.target.files?.[0] ?? null }))}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  ))}
-                </Card>
-              )}
-
-              <Card title={L("Согласия", "Einverständnis")}>
-                <Check2 on={f.rules_accepted} onChange={(v) => set("rules_accepted", v)}>
-                  {L("Мы ознакомились с правилами лагеря и согласны с ними.", "Wir kennen die Camp-Regeln und sind damit einverstanden.")}
-                  <span className="text-[#c2410c]"> *</span>
-                </Check2>
-                <Check2 on={f.photo_consent} onChange={(v) => set("photo_consent", v)}>
-                  {L("Разрешаем фотографировать и использовать фото из лагеря в служении.", "Wir erlauben Fotos im Camp und deren Verwendung in der Gemeindearbeit.")}
-                </Check2>
-              </Card>
+              {sectionCards}
 
               {error && (
                 <div role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-[14px] font-semibold text-red-700">
