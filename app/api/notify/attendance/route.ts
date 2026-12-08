@@ -59,6 +59,9 @@ export async function POST(request: NextRequest) {
   ]);
 
   const marked = new Set((marks ?? []).map((m) => Number(m.schedule_entry_id)));
+
+  const { data: noneRows } = await sb.from("lesson_attendance_done").select("schedule_entry_id").in("schedule_entry_id", ids);
+  for (const r of noneRows ?? []) marked.add(Number(r.schedule_entry_id));
   const already = new Set((sentRows ?? []).map((r) => `${r.entry_id}|${r.member_id}`));
 
   const todo = (links ?? []).filter(

@@ -56,6 +56,12 @@ export async function GET(req: Request) {
       .in("schedule_entry_id", started.map((l) => Number(l.id)));
     const done = new Set((marks ?? []).map((m) => Number(m.schedule_entry_id)));
 
+    const { data: noneRows } = await sb
+      .from("lesson_attendance_done")
+      .select("schedule_entry_id")
+      .in("schedule_entry_id", started.map((l) => Number(l.id)));
+    for (const r of noneRows ?? []) done.add(Number(r.schedule_entry_id));
+
     const { count } = await sb
       .from("bc_participants")
       .select("id", { count: "exact", head: true })
@@ -156,7 +162,25 @@ export async function POST(req: Request) {
     entry_id?: number;
     participant_ids?: number[];
     present?: boolean;
+    none?: boolean;
   } | null;
+
+  /* «никто не пришёл» / отмена этой отметки */
+  if (body && typeof body.none === "boolean" && Number(body.entry_id)) {
+    const sbNone = getSupabaseAdmin();
+    const id = Number(body.entry_id);
+
+    if (body.none) {
+      const { error } = await sbNone
+        .from("lesson_attendance_done")
+        .upsert({ schedule_entry_id: id, marked_by: staff.userId }, { onConflict: "schedule_entry_id" });
+      if (error) return NextResponse.json({ error: "db" }, { status: 500 });
+    } else {
+      await sbNone.from("lesson_attendance_done").delete().eq("schedule_entry_id", id);
+    }
+
+    return NextResponse.json({ ok: true });
+  }
 
   const entryId = Number(body?.entry_id);
   const ids = Array.from(new Set((body?.participant_ids ?? []).map(Number).filter(Boolean))).slice(0, 300);
@@ -196,6 +220,8 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ error: "db" }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
+
+  await sb.from("lesson_attendance_done").delete().eq("schedule_entry_id", entryId);
 
   const { error } = await sb.from("lesson_attendance").upsert(
     validIds.map((pid) => ({ schedule_entry_id: entryId, participant_id: pid, marked_by: staff.userId })),

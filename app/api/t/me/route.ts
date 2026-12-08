@@ -22,6 +22,11 @@ export async function GET(request: NextRequest) {
     const sb = getSupabaseAdmin();
     const today = berlinToday();
 
+    /* запоминаем выбранное служение, чтобы служитель видел подростка в нужном списке */
+    if (request.nextUrl.searchParams.get("service") && (p as { service?: string | null }).service !== service) {
+      await sb.from("bc_participants").update({ service }).eq("id", p.id);
+    }
+
     /* своя дата рождения: нужна только для поздравления в личном кабинете */
     let birthDate: string | null = null;
     if (p.teen_id) {

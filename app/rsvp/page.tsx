@@ -45,6 +45,7 @@ type Person = {
   last_name: string;
   nickname: string;
   avatar_url: string | null;
+  service: string | null;
 };
 
 type RsvpRow = {
@@ -69,6 +70,7 @@ type Lesson = {
   mine: boolean;
   rsvp: RsvpRow[];
   marked: number[];
+  none: boolean;
   started: boolean;
   needs_mark: boolean;
 };
@@ -285,7 +287,8 @@ export default function TeensCabinetUnifiedPage() {
         return {
           ...item,
           marked,
-          needs_mark: item.started && marked.length === 0,
+          none: marked.length > 0 ? false : item.none,
+          needs_mark: item.started && marked.length === 0 && !item.none,
         };
       }),
     });
@@ -308,6 +311,31 @@ export default function TeensCabinetUnifiedPage() {
     }
 
     loadOverview();
+  }
+
+  async function setNone(lesson: Lesson, none: boolean) {
+    if (!data) return;
+
+    const before = data;
+
+    setData({
+      ...data,
+      lessons: data.lessons.map((item) =>
+        item.id === lesson.id
+          ? { ...item, none, needs_mark: item.started && item.marked.length === 0 && !none }
+          : item,
+      ),
+    });
+
+    const { ok } = await bcCall("POST", "/api/teens-attendance", {
+      entry_id: lesson.id,
+      none,
+    });
+
+    if (!ok) {
+      setData(before);
+      toast.error(t("Не удалось сохранить.", "Speichern fehlgeschlagen."));
+    }
   }
 
   async function removeRsvp(lessonId: number, rsvpId: number) {
@@ -584,6 +612,7 @@ export default function TeensCabinetUnifiedPage() {
     );
 
     const people = (data?.participants ?? [])
+      .filter((p) => !p.service || p.service === lesson.service || markedSet.has(p.id))
       .filter((p) => {
         const q = search.trim().toLocaleLowerCase();
         return !q || personName(p).toLocaleLowerCase().includes(q);
@@ -596,6 +625,7 @@ export default function TeensCabinetUnifiedPage() {
 
     const unmarkedRsvp = Array.from(rsvpIds).filter((id) => !markedSet.has(id));
     const noShow = unmarkedRsvp.length;
+    const noneAllowed = lesson.marked.length === 0;
 
     return (
       <div className="p-4">
@@ -623,6 +653,30 @@ export default function TeensCabinetUnifiedPage() {
             {t("Отметить всех записавшихся", "Alle Angemeldeten markieren")}
           </button>
         )}
+
+        {noneAllowed &&
+          (lesson.none ? (
+            <div className="mb-3 flex items-center justify-between rounded-xl bg-[#f3f1ea] px-4 py-3">
+              <span className="text-[13px] font-semibold text-[#6f6a5c]">
+                {t("Отмечено: никто не пришёл", "Markiert: niemand war da")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setNone(lesson, false)}
+                className="text-[12px] font-bold text-[#9a6b00] underline"
+              >
+                {t("Отменить", "Rückgängig")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNone(lesson, true)}
+              className="mb-3 h-11 w-full rounded-xl border border-[#e0dccb] bg-white text-[14px] font-bold text-[#6f6a5c]"
+            >
+              {t("Никто не пришёл", "Niemand war da")}
+            </button>
+          ))}
 
         {(data?.participants.length ?? 0) > 10 && (
           <div className="relative mb-3">
