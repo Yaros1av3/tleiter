@@ -1071,8 +1071,8 @@ export default function Home() {
             <TodayCard
               isRu={isRu}
               firstName={myService.me?.name.split(" ")[0] ?? null}
-              nextDate={(myNextService ?? nearestServices[0])?.schedule_date ?? null}
-              nextTime={(myNextService ?? nearestServices[0])?.service_time ?? null}
+              nextDate={(myNextService ?? (reminder.exempt ? null : nearestServices[0]))?.schedule_date ?? null}
+              nextTime={(myNextService ?? (reminder.exempt ? null : nearestServices[0]))?.service_time ?? null}
               iServe={!!myNextService}
             >
             <div className="mb-2.5 mt-4 flex items-end justify-between gap-4 px-1">
