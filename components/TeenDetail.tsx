@@ -168,6 +168,7 @@ export function TeenDetailSheet({
   isAdmin,
   today,
   seasonTitle,
+  autoAward,
   onClose,
   onChanged,
 }: {
@@ -176,6 +177,7 @@ export function TeenDetailSheet({
   isAdmin: boolean;
   today: string;
   seasonTitle: string | null;
+  autoAward?: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -183,7 +185,7 @@ export function TeenDetailSheet({
   const t = (ru: string, de: string) => (isRu ? ru : de);
 
   const [busy, setBusy] = useState(false);
-  const [awardFor, setAwardFor] = useState<Teen | null>(null);
+  const [awardFor, setAwardFor] = useState<Teen | null>(autoAward ? teen : null);
   const [awardForm, setAwardForm] = useState({ title_ru: "", title_de: "", note: "", icon: "star" });
   const [confirmReset, setConfirmReset] = useState<Teen | null>(null);
   const [newPassword, setNewPassword] = useState<{ teen: Teen; password: string } | null>(null);
@@ -696,6 +698,17 @@ function DetailBody({
             </div>
           </div>
         </div>
+
+        {/* award: заметная кнопка */}
+        <button
+          type="button"
+          onClick={onAward}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-bold"
+          style={{ background: YELLOW, color: NAVY }}
+        >
+          <Gift size={18} />
+          {t("Выдать награду", "Auszeichnung vergeben")}
+        </button>
 
         {/* numbers */}
         <div className="grid grid-cols-3 gap-2 text-center">

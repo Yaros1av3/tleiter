@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Bell,
+  Gift,
   CalendarDays,
   Check,
   ChevronDown,
@@ -141,6 +142,7 @@ export default function TeensCabinetUnifiedPage() {
   const [teenSearch, setTeenSearch] = useState("");
   const [teenFilter, setTeenFilter] = useState<TeenFilter>("all");
   const [openTeen, setOpenTeen] = useState<number | null>(null);
+  const [awardOnOpen, setAwardOnOpen] = useState(false);
 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [forms, setForms] = useState<FormOption[]>([]);
@@ -1196,11 +1198,14 @@ export default function TeensCabinetUnifiedPage() {
                     const lvl = levelOf(teen.stats.xp);
 
                     return (
-                      <li key={teen.id}>
+                      <li key={teen.id} className="flex items-center">
                         <button
                           type="button"
-                          onClick={() => setOpenTeen(teen.id)}
-                          className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-[#faf8f3]"
+                          onClick={() => {
+                            setAwardOnOpen(false);
+                            setOpenTeen(teen.id);
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left active:bg-[#faf8f3]"
                         >
                           <Avatar teen={teen} size={42} />
                           <span className="min-w-0 flex-1">
@@ -1228,6 +1233,19 @@ export default function TeensCabinetUnifiedPage() {
                             <Flame size={15} />
                             {teen.stats.streak}
                           </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAwardOnOpen(true);
+                            setOpenTeen(teen.id);
+                          }}
+                          aria-label={t("Выдать награду", "Auszeichnung vergeben")}
+                          className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{ background: "#fff3cf", color: "#8a6400" }}
+                        >
+                          <Gift size={17} />
                         </button>
                       </li>
                     );
@@ -1377,6 +1395,8 @@ export default function TeensCabinetUnifiedPage() {
 
       {openedTeen && (
         <TeenDetailSheet
+          key={`${openedTeen.id}-${awardOnOpen}`}
+          autoAward={awardOnOpen}
           teen={openedTeen}
           isRu={isRu}
           isAdmin={isAdmin}
@@ -1388,7 +1408,10 @@ export default function TeensCabinetUnifiedPage() {
                 : overview.season.title_de
               : null
           }
-          onClose={() => setOpenTeen(null)}
+          onClose={() => {
+            setOpenTeen(null);
+            setAwardOnOpen(false);
+          }}
           onChanged={loadOverview}
         />
       )}
