@@ -24,6 +24,7 @@ import {
   Loader2,
   MapPin,
   FolderOpen,
+  FileText,
   UserCheck,
   Moon,
   Music,
@@ -49,6 +50,7 @@ import CampMaterials from "@/components/CampMaterials";
 import CampCheckin from "@/components/CampCheckin";
 import CampAccess from "@/components/CampAccess";
 import CampHero from "@/components/CampHero";
+import CampProtocols from "@/components/CampProtocols";
 import { confirmDialog } from "@/lib/ui";
 import { SkeletonCards } from "@/components/Skeleton";
 import { useCampGuest } from "@/lib/useCampGuest";
@@ -426,7 +428,7 @@ export default function CampsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
 
-  const [tab, setTab] = useState<"overview" | "team" | "schedule" | "reg" | "groups" | "materials" | "checkin" | "access">("overview");
+  const [tab, setTab] = useState<"overview" | "team" | "schedule" | "reg" | "groups" | "materials" | "checkin" | "protocols" | "access">("overview");
   const [campForm, setCampForm] = useState<Partial<Camp> | null>(null);
   const [teamForm, setTeamForm] = useState<Partial<TeamRow> | null>(null);
   const [itemForm, setItemForm] = useState<Partial<Item> | null>(null);
@@ -805,6 +807,7 @@ export default function CampsPage() {
                   ["groups", t("Отряды", "Gruppen"), Home],
                   ["materials", t("Материалы", "Material"), FolderOpen],
                   ["checkin", t("Заезд", "Anreise"), UserCheck],
+                  ["protocols", t("Протоколы", "Protokolle"), FileText],
                   ...(canManage && !isGuest ? [["access", t("Доступ", "Zugang"), KeyRound]] : []),
                 ] as [typeof tab, string, LucideIcon][]
               ).map(([key, label, Icon]) => (
@@ -972,6 +975,10 @@ export default function CampsPage() {
 
             {camp && tab === "checkin" && (
               <CampCheckin campId={camp.id} campStart={camp.start_date} price={camp.price} canManage={canManage} isRu={isRu} />
+            )}
+
+            {camp && tab === "protocols" && (
+              <CampProtocols campId={camp.id} canManage={canManage} isRu={isRu} />
             )}
 
             {camp && tab === "access" && canManage && !isGuest && <CampAccess campId={camp.id} isRu={isRu} />}

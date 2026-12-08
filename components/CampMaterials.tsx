@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, Download, ExternalLink, File as FileIcon, FileText, Image as ImageIcon, Link2, Loader2, Music, Pencil, Plus, Presentation, Trash2, Upload, X } from "lucide-react";
+import { Check, Download, Eye, ExternalLink, File as FileIcon, FileText, Image as ImageIcon, Link2, Loader2, Music, Pencil, Plus, Presentation, Trash2, Upload, X } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
 
@@ -15,6 +15,7 @@ type Material = {
   file_size: number | null;
   url: string | null;
   file_url: string | null;
+  view_url?: string | null;
 };
 
 const CATS: Record<string, [string, string]> = {
@@ -37,6 +38,115 @@ function iconFor(m: Material) {
   if (["mp3", "wav", "m4a", "ogg"].includes(ext)) return Music;
   if (["pdf", "doc", "docx", "txt", "odt", "xls", "xlsx"].includes(ext)) return FileText;
   return FileIcon;
+}
+
+type ViewKind = "image" | "video" | "audio" | "pdf" | "office" | "text" | "none";
+
+function viewKind(name: string | null): ViewKind {
+  const ext = (name ?? "").split(".").pop()?.toLowerCase() ?? "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "svg"].includes(ext)) return "image";
+  if (["mp4", "mov", "webm", "m4v"].includes(ext)) return "video";
+  if (["mp3", "wav", "m4a", "ogg", "aac"].includes(ext)) return "audio";
+  if (ext === "pdf") return "pdf";
+  if (["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf"].includes(ext)) return "office";
+  if (["txt", "csv", "md", "log"].includes(ext)) return "text";
+  return "none";
+}
+
+function Viewer({ m, isRu, onClose }: { m: Material; isRu: boolean; onClose: () => void }) {
+  const t = (ru: string, de: string) => (isRu ? ru : de);
+  const url = m.view_url ?? "";
+  const kind = viewKind(m.file_name);
+  const [text, setText] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (kind !== "text" || !url) return;
+    let alive = true;
+    fetch(url)
+      .then((r) => r.text())
+      .then((v) => alive && setText(v.slice(0, 200000)))
+      .catch(() => alive && setText(""));
+    return () => {
+      alive = false;
+    };
+  }, [kind, url]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const enc = encodeURIComponent(url);
+  const frame =
+    kind === "office"
+      ? `https://view.officeapps.live.com/op/embed.aspx?src=${enc}`
+      : kind === "pdf"
+        ? touch
+          ? `https://docs.google.com/gview?embedded=1&url=${enc}`
+          : url
+        : "";
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-[#10161f]">
+      <div className="flex items-center gap-3 px-4 py-3 text-white">
+        <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{m.title}</p>
+        {m.file_url && (
+          <a href={m.file_url} aria-label="Download" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+            <Download size={17} />
+          </a>
+        )}
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+          <X size={19} />
+        </button>
+      </div>
+
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        {!url ? (
+          <p className="p-8 text-center text-white/70">{t("Файл недоступен.", "Datei nicht verfügbar.")}</p>
+        ) : kind === "image" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={m.title} className="mx-auto h-full w-full object-contain" />
+        ) : kind === "video" ? (
+          <video src={url} controls playsInline className="mx-auto h-full w-full" />
+        ) : kind === "audio" ? (
+          <div className="flex h-full items-center justify-center p-6">
+            <audio src={url} controls className="w-full max-w-md" />
+          </div>
+        ) : kind === "text" ? (
+          <pre className="min-h-full whitespace-pre-wrap bg-white p-4 text-[13px] leading-6 text-[#1b2431]">
+            {text === null ? t("Загрузка...", "Laden...") : text || t("Не удалось показать текст.", "Text konnte nicht angezeigt werden.")}
+          </pre>
+        ) : frame ? (
+          <>
+            {!loaded && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="animate-spin text-white/70" />
+              </div>
+            )}
+            <iframe src={frame} title={m.title} onLoad={() => setLoaded(true)} className="h-full w-full border-0 bg-white" />
+          </>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center text-white/80">
+            <p>{t("Этот тип файла нельзя показать в приложении.", "Dieser Dateityp kann hier nicht angezeigt werden.")}</p>
+            {m.file_url && (
+              <a href={m.file_url} className="flex h-11 items-center gap-2 rounded-full bg-[#ffc93c] px-5 text-[14px] font-bold text-[#1b2431]">
+                <Download size={16} />
+                {t("Скачать", "Herunterladen")}
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function size(bytes: number | null) {
@@ -89,6 +199,7 @@ export default function CampMaterials({ campId, canManage, isRu }: { campId: num
   const [cat, setCat] = useState("all");
   const [form, setForm] = useState<(Partial<Material> & { file?: File | null }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<Material | null>(null);
 
   const load = useCallback(async () => {
     const { ok, json } = await call("GET", `?camp_id=${campId}`);
@@ -195,12 +306,16 @@ export default function CampMaterials({ campId, canManage, isRu }: { campId: num
         shown.map((m) => {
           const Icon = iconFor(m);
           const href = m.kind === "link" ? m.url : m.file_url;
+          const canView = m.kind === "file" && Boolean(m.view_url);
           return (
             <div key={m.id} className="flex items-center gap-3 rounded-[20px] border border-[#ece6d3] bg-white p-3.5">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#fff4d1] text-[#9a6b00]">
                 <Icon size={22} />
               </span>
-              <div className="min-w-0 flex-1">
+              <div
+                className={"min-w-0 flex-1 " + (canView ? "cursor-pointer" : "")}
+                onClick={canView ? () => setViewing(m) : undefined}
+              >
                 <p className="truncate text-[15px] font-bold">{m.title}</p>
                 {m.description && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#5b5a50]">{m.description}</p>}
                 <p className="mt-1 text-[11px] text-[#8a8678]">
@@ -208,10 +323,16 @@ export default function CampMaterials({ campId, canManage, isRu }: { campId: num
                   {m.kind === "file" && m.file_size ? ` · ${size(m.file_size)}` : ""}
                 </p>
               </div>
-              {href && (
-                <a href={href} target={m.kind === "link" ? "_blank" : undefined} rel="noreferrer" aria-label="Open" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b2431] text-white">
-                  {m.kind === "link" ? <ExternalLink size={16} /> : <Download size={16} />}
-                </a>
+              {canView ? (
+                <button type="button" onClick={() => setViewing(m)} aria-label="View" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b2431] text-white">
+                  <Eye size={17} />
+                </button>
+              ) : (
+                href && (
+                  <a href={href} target={m.kind === "link" ? "_blank" : undefined} rel="noreferrer" aria-label="Open" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b2431] text-white">
+                    {m.kind === "link" ? <ExternalLink size={16} /> : <Download size={16} />}
+                  </a>
+                )
               )}
               {canManage && (
                 <button type="button" onClick={() => setForm(m)} aria-label="Edit" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f3efe2] text-[#5b5a50]">
@@ -222,6 +343,8 @@ export default function CampMaterials({ campId, canManage, isRu }: { campId: num
           );
         })
       )}
+
+      {viewing && <Viewer m={viewing} isRu={isRu} onClose={() => setViewing(null)} />}
 
       {form && (
         <Sheet title={form.id ? t("Материал", "Material") : t("Новый материал", "Neues Material")} onClose={() => setForm(null)}>

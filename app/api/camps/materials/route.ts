@@ -24,11 +24,16 @@ export async function GET(req: Request) {
   const materials = await Promise.all(
     (data ?? []).map(async (m) => {
       let file_url: string | null = null;
+      let view_url: string | null = null;
       if (m.file_path) {
-        const s = await sb.storage.from(BUCKET).createSignedUrl(m.file_path as string, 3600, { download: (m.file_name as string) || true });
-        file_url = s.data?.signedUrl ?? null;
+        const [dl, view] = await Promise.all([
+          sb.storage.from(BUCKET).createSignedUrl(m.file_path as string, 3600, { download: (m.file_name as string) || true }),
+          sb.storage.from(BUCKET).createSignedUrl(m.file_path as string, 3600),
+        ]);
+        file_url = dl.data?.signedUrl ?? null;
+        view_url = view.data?.signedUrl ?? null;
       }
-      return { ...m, file_url };
+      return { ...m, file_url, view_url };
     }),
   );
   return NextResponse.json({ materials });
