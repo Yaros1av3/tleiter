@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCircle2, Download, FileUp, Loader2, MapPin, Tent, CalendarDays } from "lucide-react";
+import { Check, CheckCircle2, Download, FileUp, Loader2, MapPin, CalendarDays } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
 import { SECTIONS, isEmailLike, isPhoneLike, type AnswerValue, type FormField } from "@/lib/campReg";
@@ -730,8 +730,9 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
           </div>
           {camp && (
             <div className="relative mt-5">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ffc93c] text-[#1b2431]">
-                <Tent size={28} />
+              <span className="inline-flex rounded-2xl bg-[#faf8f3] px-4 py-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/tcamp-logo.png" alt="T-Camp" className="h-14 w-auto" />
               </span>
               <h1 className="mt-3 text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em]">{camp.title}</h1>
               {camp.theme && <p className="mt-1 text-[15px] text-[#ffc93c]">{camp.theme}</p>}
