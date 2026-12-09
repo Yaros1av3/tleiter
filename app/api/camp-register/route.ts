@@ -6,6 +6,9 @@ import { REG_FIELDS, isEmailLike, isPhoneLike, resolveForm, type AnswerValue, ty
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/* ответы пишутся по-немецки: кириллицу не принимаем */
+const CYRILLIC = /[\u0400-\u04FF]/;
+
 const clean = (v: unknown, max: number) => String(v ?? "").replace(/[ \t]+/g, " ").trim().slice(0, max);
 
 /* Публичная информация о лагере и документах для формы регистрации */
@@ -196,6 +199,7 @@ function checkField(field: FormField, raw: unknown): { value: AnswerValue | null
     case "text":
     case "textarea": {
       const v = clean(raw, maxLen);
+      if (CYRILLIC.test(v)) return { value: null, error: "german" };
       return v ? { value: v } : { value: null, error: field.required ? "required" : undefined };
     }
     case "phone": {

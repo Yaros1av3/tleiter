@@ -451,6 +451,7 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
       return f.required ? "required" : null;
     }
     const s = String(v);
+    if ((f.type === "text" || f.type === "textarea") && /[\u0400-\u04FF]/.test(s)) return "german";
     if (f.type === "phone" && !isPhoneLike(s)) return "phone";
     if (f.type === "email" && !isEmailLike(s)) return "email";
     if (f.type === "number" && !Number.isFinite(Number(s.replace(",", ".")))) return "number";
@@ -465,6 +466,8 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
         return f?.type === "checkbox"
           ? L("Нужно поставить галочку: ", "Bitte bestätigen: ") + name
           : L("Заполни поле: ", "Bitte ausfüllen: ") + name;
+      case "german":
+        return L("Пожалуйста, пиши ответ по-немецки или латинскими буквами: ", "Bitte auf Deutsch bzw. mit lateinischen Buchstaben antworten: ") + name;
       case "phone":
         return L("Проверь номер телефона: ", "Bitte die Telefonnummer prüfen: ") + name;
       case "email":
@@ -806,6 +809,13 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
                   </div>
                 </section>
               )}
+
+              <div className="rounded-[18px] bg-[#fff4d1] px-4 py-3 text-[13px] font-semibold leading-snug text-[#7a5600]">
+                {L(
+                  "Важно: все ответы нужно писать по-немецки или латинскими буквами (имена, адрес, лекарства и т.д.). Ответы кириллицей отправить нельзя.",
+                  "Wichtig: Bitte alle Angaben auf Deutsch bzw. mit lateinischen Buchstaben ausfüllen (Namen, Adresse, Medikamente usw.).",
+                )}
+              </div>
 
               {/* ловушка для ботов: людям не видна */}
               <input

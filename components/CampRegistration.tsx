@@ -78,6 +78,7 @@ type Settings = {
   reg_intro_de: string | null;
   reg_slug: string | null;
   reg_form?: unknown;
+  price?: string | number | null;
 };
 
 type RegFile = { id: number; document_id: number | null; file_name: string | null; url: string | null };
@@ -321,6 +322,15 @@ export default function CampRegistration({
     void load();
   }
 
+  /* «Оплатил»: заявка сразу становится подтверждённой, повторное нажатие отменяет */
+  async function togglePaid(r: Reg) {
+    const paid = r.paid_amount != null;
+    const price = Number(String(settings?.price ?? "").replace(",", ".").replace(/[^\d.]/g, ""));
+    const data = paid ? { status: "new", paid_amount: "" } : { status: "confirmed", paid_amount: Number.isFinite(price) ? price : 0 };
+    await api("POST", "", { action: "reg_save", id: r.id, camp_id: campId, data });
+    void load();
+  }
+
   async function deleteReg(r: Reg) {
     if (!window.confirm(t(`Удалить заявку ${r.first_name} ${r.last_name} вместе с файлами?`, `Anmeldung von ${r.first_name} ${r.last_name} samt Dateien löschen?`))) return;
     await api("POST", "", { action: "reg_delete", id: r.id });
@@ -512,7 +522,8 @@ export default function CampRegistration({
               const st = REG_STATUS[r.status];
               const age = ageOn(r.birth_date, campStart);
               return (
-                <button key={r.id} type="button" onClick={() => setDetail(r)} className="flex w-full items-center gap-3 rounded-[18px] border border-[#ece6d3] bg-white p-3.5 text-left active:bg-[#faf8f3]">
+                <div key={r.id} className="rounded-[18px] border border-[#ece6d3] bg-white">
+                <button type="button" onClick={() => setDetail(r)} className="flex w-full items-center gap-3 rounded-[18px] p-3.5 text-left active:bg-[#faf8f3]">
                   <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[14px] font-extrabold " + (r.gender === "f" ? "bg-pink-50 text-pink-700" : "bg-sky-50 text-sky-700")}>
                     {(r.first_name[0] ?? "").toUpperCase()}
                     {(r.last_name[0] ?? "").toUpperCase()}
@@ -530,6 +541,19 @@ export default function CampRegistration({
                   {hasHealth(r) && <AlertTriangle size={16} className="shrink-0 text-[#c2410c]" />}
                   <span className={"shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold " + st.cls}>{isRu ? st.ru : st.de}</span>
                 </button>
+                  {r.status !== "declined" && (
+                    <div className="px-3.5 pb-3.5">
+                      <button
+                        type="button"
+                        onClick={() => togglePaid(r)}
+                        className={"flex h-10 w-full items-center justify-center gap-2 rounded-full text-[13px] font-bold transition " + (r.paid_amount != null ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200" : "bg-[#ffc93c] text-[#1b2431]")}
+                      >
+                        <Check size={15} />
+                        {r.paid_amount != null ? t("Оплачено, нажми чтобы отменить", "Bezahlt, zum Rückgängigmachen tippen") : t("Оплатил", "Bezahlt")}
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })
           )}

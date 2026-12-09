@@ -43,7 +43,7 @@ export async function GET(req: Request) {
   if (!(await inScope(staff, [{ camp: campId }]))) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const [campR, docsR, regsR] = await Promise.all([
-    sb.from("camps").select("id, reg_open, reg_deadline, reg_intro_ru, reg_intro_de, reg_slug, reg_form").eq("id", campId).maybeSingle(),
+    sb.from("camps").select("id, reg_open, reg_deadline, reg_intro_ru, reg_intro_de, reg_slug, reg_form, price").eq("id", campId).maybeSingle(),
     sb.from("camp_documents").select("*").eq("camp_id", campId).order("sort").order("id"),
     sb.from("camp_registrations").select("*").eq("camp_id", campId).order("created_at", { ascending: false }),
   ]);
