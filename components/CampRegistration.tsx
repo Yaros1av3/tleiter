@@ -643,6 +643,10 @@ export default function CampRegistration({
           onClose={() => setDetail(null)}
           actions={
             <>
+              <button type="button" onClick={() => dossier && openDossierPdf([dossier], isRu, dossier.name)} aria-label="PDF" className="flex h-9 items-center gap-1.5 rounded-full bg-[#ffc93c] px-3 text-[12px] font-bold text-[#1b2431]">
+                <FileText size={15} />
+                PDF
+              </button>
               <button type="button" onClick={() => setRegForm(detail)} aria-label={t("Изменить", "Ändern")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#5b5a50] ring-1 ring-[#ece6d3]">
                 <Pencil size={16} />
               </button>
@@ -668,15 +672,6 @@ export default function CampRegistration({
             </div>
 
             <DossierView d={dossier!} isRu={isRu} />
-
-            <button
-              type="button"
-              onClick={() => openDossierPdf([dossier!], isRu, dossier!.name)}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#ffc93c] text-[14px] font-bold text-[#1b2431]"
-            >
-              <FileText size={16} />
-              {t("Досье одним PDF", "Dossier als PDF")}
-            </button>
 
             {detailFiles.length > 0 && (
               <div className="rounded-[18px] border border-[#ece6d3] bg-white p-4">
