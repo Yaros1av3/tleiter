@@ -88,15 +88,18 @@ const inputCls =
 
 /* ===================== МЕЛОЧИ ===================== */
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, onClose, actions, children }: { title: string; onClose: () => void; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#1b2431]/40 sm:items-center" onClick={onClose}>
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[26px] bg-[#faf8f3] p-5 pb-8 sm:rounded-[26px]" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-[#ece6d3]">
-            <X size={18} />
-          </button>
+          <h2 className="min-w-0 flex-1 truncate text-[18px] font-extrabold tracking-[-0.01em]">{title}</h2>
+          <div className="flex shrink-0 items-center gap-2">
+            {actions}
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-[#ece6d3]">
+              <X size={18} />
+            </button>
+          </div>
         </div>
         {children}
       </div>
@@ -635,7 +638,20 @@ export default function CampRegistration({
 
       {/* ---------- карточка заявки ---------- */}
       {detail && !regForm && (
-        <Sheet title={`${detail.first_name} ${detail.last_name}`} onClose={() => setDetail(null)}>
+        <Sheet
+          title={`${detail.first_name} ${detail.last_name}`}
+          onClose={() => setDetail(null)}
+          actions={
+            <>
+              <button type="button" onClick={() => setRegForm(detail)} aria-label={t("Изменить", "Ändern")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#5b5a50] ring-1 ring-[#ece6d3]">
+                <Pencil size={16} />
+              </button>
+              <button type="button" onClick={() => deleteReg(detail)} aria-label={t("Удалить", "Löschen")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-red-600 ring-1 ring-[#ece6d3]">
+                <Trash2 size={16} />
+              </button>
+            </>
+          }
+        >
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(REG_STATUS) as RegStatus[]).map((s) => (
@@ -686,14 +702,6 @@ export default function CampRegistration({
               />
             )}
 
-            <button type="button" onClick={() => setRegForm(detail)} className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-white text-[14px] font-semibold ring-1 ring-[#ece6d3]">
-              <Pencil size={15} />
-              {t("Изменить данные", "Daten ändern")}
-            </button>
-            <button type="button" onClick={() => deleteReg(detail)} className="flex h-11 w-full items-center justify-center gap-2 text-[14px] font-semibold text-red-600">
-              <Trash2 size={16} />
-              {t("Удалить заявку", "Anmeldung löschen")}
-            </button>
           </div>
         </Sheet>
       )}
