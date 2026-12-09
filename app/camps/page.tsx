@@ -797,7 +797,7 @@ export default function CampsPage() {
             )}
 
             {/* вкладки */}
-            <div className="mt-4 flex flex-wrap gap-1 rounded-[18px] bg-[#f1ecdc] p-1 print:hidden">
+            <div className="mt-4 grid grid-cols-3 gap-1 rounded-[18px] bg-[#f1ecdc] p-1 print:hidden">
               {(
                 [
                   ["overview", t("Обзор", "Übersicht"), Tent],
@@ -816,7 +816,7 @@ export default function CampsPage() {
                   type="button"
                   onClick={() => setTab(key)}
                   className={
-                    "flex h-[52px] min-w-[22%] flex-1 basis-[22%] flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 text-[11px] font-bold transition " +
+                    "flex h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 text-[11px] font-bold transition " +
                     (tab === key ? "bg-white text-[#1b2431] shadow-sm" : "text-[#8a8678]")
                   }
                 >

@@ -141,11 +141,15 @@ export async function POST(req: Request) {
   /* ответы на добавленные организатором вопросы */
   const answers: Record<string, StoredAnswer> = {};
   for (const field of form) {
-    if (field.builtin) continue;
+    if (field.type === "info") continue;
+    if (field.builtin && (REG_FIELDS as readonly string[]).includes(field.key)) continue;
     const v = parsed.get(field.key);
-    if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    answers[field.key] = { l: field.label, v };
+    const isEmpty = v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+    // галочки сохраняем и когда они не стоят: служителю важно видеть «нет»
+    if (isEmpty && field.type !== "checkbox") continue;
+    answers[field.key] = { l: field.label, v: isEmpty ? false : (v as AnswerValue) };
   }
+  if (answers.signature) answers.signed_at = { l: { ru: "Дата подписи", de: "Datum der Unterschrift" }, v: today };
   row.answers = answers;
 
   const { data: reg, error } = await sb.from("camp_registrations").insert(row).select("id").single();
@@ -171,6 +175,14 @@ export async function POST(req: Request) {
 function checkField(field: FormField, raw: unknown): { value: AnswerValue | null; error?: string } {
   const empty = raw === undefined || raw === null || raw === "" || raw === false || (Array.isArray(raw) && raw.length === 0);
   const maxLen = field.type === "textarea" ? 600 : 160;
+
+  if (field.type === "info") return { value: null };
+  if (field.type === "signature") {
+    const v = typeof raw === "string" ? raw : "";
+    if (!v) return { value: null, error: field.required ? "required" : undefined };
+    if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > 250_000) return { value: null, error: "signature" };
+    return { value: v };
+  }
 
   if (field.type === "checkbox") {
     const on = raw === true;

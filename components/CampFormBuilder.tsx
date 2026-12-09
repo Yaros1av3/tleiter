@@ -280,11 +280,11 @@ export default function CampFormBuilder({
 
             {edit.field.type !== "checkbox" && (
               <>
-                <Field label={t("Подсказка под вопросом, по-русски (необязательно)", "Hinweis unter der Frage, Russisch (optional)")}>
-                  <input className={inputCls} value={edit.help_ru} onChange={(e) => setEdit({ ...edit, help_ru: e.target.value })} />
+                <Field label={edit.field.type === "info" ? t("Текст блока по-русски", "Text des Blocks, Russisch") : t("Подсказка под вопросом, по-русски (необязательно)", "Hinweis unter der Frage, Russisch (optional)")}>
+                  <textarea rows={edit.field.type === "info" ? 8 : 2} className={inputCls} value={edit.help_ru} onChange={(e) => setEdit({ ...edit, help_ru: e.target.value })} />
                 </Field>
-                <Field label={t("Подсказка под вопросом, по-немецки (необязательно)", "Hinweis unter der Frage, Deutsch (optional)")}>
-                  <input className={inputCls} value={edit.help_de} onChange={(e) => setEdit({ ...edit, help_de: e.target.value })} />
+                <Field label={edit.field.type === "info" ? t("Текст блока по-немецки", "Text des Blocks, Deutsch") : t("Подсказка под вопросом, по-немецки (необязательно)", "Hinweis unter der Frage, Deutsch (optional)")}>
+                  <textarea rows={edit.field.type === "info" ? 8 : 2} className={inputCls} value={edit.help_de} onChange={(e) => setEdit({ ...edit, help_de: e.target.value })} />
                 </Field>
               </>
             )}
@@ -326,12 +326,12 @@ export default function CampFormBuilder({
               </select>
             </Field>
 
-            <Switch
+            {edit.field.type !== "info" && <Switch
               on={edit.field.required}
               disabled={LOCKED_KEYS.includes(edit.field.key)}
               onChange={(v) => setEdit({ ...edit, field: { ...edit.field, required: v } })}
               label={edit.field.type === "checkbox" ? t("Без галочки отправить нельзя", "Ohne Häkchen kein Absenden") : t("Обязательный вопрос", "Pflichtfrage")}
-            />
+            />}
             <Switch
               on={edit.field.enabled}
               disabled={LOCKED_KEYS.includes(edit.field.key)}

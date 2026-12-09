@@ -125,6 +125,98 @@ function Check2({ on, onChange, children }: { on: boolean; onChange: (v: boolean
 /* ===================== ЧЕРНОВИК: ответы и файлы остаются на устройстве ===================== */
 
 const DRAFT_TTL = 60 * 24 * 3600 * 1000;
+
+/* Подпись пальцем: рисуем на canvas, результат хранится как PNG (data URL) */
+function SignaturePad({ value, onChange, clearText, hint }: { value: string; onChange: (v: string) => void; clearText: string; hint: string }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const drawing = useRef(false);
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const dirty = useRef(false);
+
+  // рисуем сохранённую подпись (например из черновика) на пустом холсте
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (value) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, c.width, c.height);
+      img.src = value;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function pos(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = ref.current!;
+    const r = c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
+  }
+  function down(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.preventDefault();
+    ref.current?.setPointerCapture(e.pointerId);
+    drawing.current = true;
+    last.current = pos(e);
+    const ctx = ref.current!.getContext("2d")!;
+    ctx.fillStyle = "#1b2431";
+    ctx.beginPath();
+    ctx.arc(last.current.x, last.current.y, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    dirty.current = true;
+  }
+  function move(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current || !last.current) return;
+    e.preventDefault();
+    const p = pos(e);
+    const ctx = ref.current!.getContext("2d")!;
+    ctx.strokeStyle = "#1b2431";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(last.current.x, last.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last.current = p;
+  }
+  function up() {
+    if (!drawing.current) return;
+    drawing.current = false;
+    last.current = null;
+    if (dirty.current && ref.current) onChange(ref.current.toDataURL("image/png"));
+  }
+  function clear() {
+    const c = ref.current;
+    c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+    dirty.current = false;
+    onChange("");
+  }
+
+  return (
+    <div>
+      <div className="relative overflow-hidden rounded-2xl border border-[#e2dcc8] bg-white">
+        <canvas
+          ref={ref}
+          width={720}
+          height={260}
+          className="block h-[150px] w-full touch-none"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onPointerLeave={up}
+        />
+        {!value && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-[#b5b09b]">{hint}</span>}
+        <span className="pointer-events-none absolute inset-x-5 bottom-8 border-b border-dashed border-[#e2dcc8]" />
+      </div>
+      <button type="button" onClick={clear} className="mt-2 h-9 rounded-full bg-[#faf8f3] px-4 text-[13px] font-semibold ring-1 ring-[#e2dcc8]">
+        {clearText}
+      </button>
+    </div>
+  );
+}
+
 const draftKey = (slug: string) => `camp-draft:${slug}`;
 
 type Values = Record<string, AnswerValue>;
@@ -351,7 +443,9 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
   function check(f: FormField): string | null {
     const v = valueOf(f);
     const empty = v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0);
+    if (f.type === "info") return null;
     if (f.type === "checkbox") return f.required && v !== true ? "required" : null;
+    if (f.type === "signature") return f.required && !v ? "required" : null;
     if (empty) {
       if (f.key === "birth_date" && (values.__bd || values.__bm || values.__by)) return "date";
       return f.required ? "required" : null;
@@ -481,6 +575,28 @@ export default function CampRegisterPage({ params }: { params: Promise<{ slug: s
     const id = `f-${f.key}`;
     const v = values[f.key];
     const str = typeof v === "string" ? v : "";
+
+    if (f.type === "info") {
+      return (
+        <div key={f.key} id={id} className="scroll-mt-24 rounded-2xl bg-[#faf8f3] p-4">
+          <p className="text-[14px] font-bold">{text}</p>
+          {help && <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[#5b5a50]">{help}</p>}
+        </div>
+      );
+    }
+
+    if (f.type === "signature") {
+      return (
+        <Label key={f.key} id={id} text={text} help={help} required={f.required}>
+          <SignaturePad
+            value={str}
+            onChange={(x) => setVal(f.key, x)}
+            clearText={L("Стереть и нарисовать заново", "Löschen und neu unterschreiben")}
+            hint={L("Распишитесь здесь пальцем", "Hier mit dem Finger unterschreiben")}
+          />
+        </Label>
+      );
+    }
 
     if (f.type === "checkbox") {
       return (

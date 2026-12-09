@@ -24,7 +24,8 @@ import {
 import { supabase } from "@/lib/supabase";
 import DatePicker from "@/components/DatePicker";
 import CampFormBuilder from "@/components/CampFormBuilder";
-import { REG_STATUS, SHIRT_SIZES, SWIM, ageOn, answerText, resolveForm, type FormField, type RegStatus, type StoredAnswer } from "@/lib/campReg";
+import { DossierView, buildDossier, openDossierPdf } from "@/components/CampDossier";
+import { REG_STATUS, SHIRT_SIZES, SWIM, ageOn, resolveForm, type FormField, type RegStatus, type StoredAnswer } from "@/lib/campReg";
 
 /* ===================== ТИПЫ ===================== */
 
@@ -357,32 +358,34 @@ export default function CampRegistration({
     );
   }
 
+  const form = resolveForm(settings?.reg_form);
+  const dossier = detail
+    ? buildDossier(detail, form, isRu, campStart, detailFiles.map((f) => docs.find((d) => d.id === f.document_id)?.title ?? f.file_name ?? "file"))
+    : null;
   const hasHealth = (r: Reg) => Boolean(r.allergies || r.medications || r.health_notes);
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-4 w-full min-w-0 max-w-full space-y-4 overflow-x-clip">
       {error && <div className="rounded-[16px] bg-red-50 px-4 py-3 text-[13px] text-red-700">{error}</div>}
 
       {/* ссылка и приём заявок */}
       {settings && (
         <section className="rounded-[22px] border border-[#ece6d3] bg-white p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2 text-[15px] font-extrabold">
-              <Link2 size={16} className="text-[#9a6b00]" />
-              {t("Форма регистрации", "Anmeldeformular")}
-            </h3>
-            <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => setSettingsForm(settings)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#f3efe2] px-3.5 text-[12px] font-semibold text-[#5b5a50]">
+          <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-extrabold">
+            <Link2 size={16} className="shrink-0 text-[#9a6b00]" />
+            <span className="min-w-0 truncate">{t("Форма регистрации", "Anmeldeformular")}</span>
+          </h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setSettingsForm(settings)} className="flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#f3efe2] px-3 text-[13px] font-semibold text-[#5b5a50]">
               <Settings2 size={14} />
               {t("Настроить", "Einstellen")}
             </button>
-            <button type="button" onClick={() => setBuilderOpen(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#1b2431] px-3.5 text-[12px] font-semibold text-[#ffc93c]">
+            <button type="button" onClick={() => setBuilderOpen(true)} className="flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#1b2431] px-3 text-[13px] font-semibold text-[#ffc93c]">
               <Pencil size={14} />
               {t("Вопросы", "Fragen")}
             </button>
-            </div>
           </div>
-          <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-[#faf8f3] px-3 py-2.5">
+          <div className="mt-3 flex min-w-0 items-center gap-2 rounded-[14px] bg-[#faf8f3] px-3 py-2.5">
             <span className="min-w-0 flex-1 truncate text-[12px] text-[#5b5a50]">{link}</span>
             <button type="button" onClick={copyLink} aria-label="Copy" className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#1b2431] px-3 text-[12px] font-bold text-white">
               {copied ? <Check size={13} className="text-[#ffc93c]" /> : <Copy size={13} />}
@@ -456,6 +459,16 @@ export default function CampRegistration({
             {t("Вручную", "Manuell")}
           </button>
         </div>
+        {regs.length > 0 && (
+          <button
+            type="button"
+            onClick={() => openDossierPdf(regs.filter((r) => r.status !== "declined").map((r) => buildDossier(r, form, isRu, campStart)), isRu, t("Досье лагеря", "Camp-Dossiers"))}
+            className="mb-2 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-white text-[13px] font-semibold ring-1 ring-[#e2dcc8]"
+          >
+            <FileText size={15} />
+            {t("Все досье одним PDF (без отклонённых)", "Alle Dossiers als PDF (ohne Abgelehnte)")}
+          </button>
+        )}
 
         <div className="grid grid-cols-4 gap-2">
           {[
@@ -475,7 +488,7 @@ export default function CampRegistration({
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8678]" />
           <input className={inputCls + " pl-9"} placeholder={t("Поиск по имени", "Nach Namen suchen")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="-mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4 pb-1">
+        <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1">
           {(["all", "new", "confirmed", "waitlist", "declined"] as const).map((k) => (
             <button
               key={k}
@@ -614,60 +627,16 @@ export default function CampRegistration({
               ))}
             </div>
 
-            <InfoBlock
-              title={t("О подростке", "Über den Teen")}
-              rows={[
-                [t("Возраст", "Alter"), ageOn(detail.birth_date, campStart) !== null ? `${ageOn(detail.birth_date, campStart)}` : null],
-                [t("Дата рождения", "Geburtsdatum"), detail.birth_date ? new Date(`${detail.birth_date}T12:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }) : null],
-                [t("Пол", "Geschlecht"), detail.gender === "m" ? t("Парень", "Junge") : detail.gender === "f" ? t("Девушка", "Mädchen") : null],
-                [t("Город", "Wohnort"), detail.city],
-                [t("Телефон", "Telefon"), detail.phone],
-                [t("Почта", "E-Mail"), detail.email],
-                [t("Церковь / группа", "Gemeinde / Gruppe"), detail.from_group],
-              ]}
-            />
-            <div className="rounded-[18px] border border-[#ece6d3] bg-white p-4">
-              <h4 className="text-[13px] font-bold text-[#8a8678]">{t("Родители", "Eltern")}</h4>
-              <p className="mt-1 text-[14px] font-semibold">{detail.parent_name ?? "-"}</p>
-              {detail.parent_phone && (
-                <a href={`tel:${detail.parent_phone}`} className="mt-1.5 inline-flex items-center gap-1.5 text-[14px] text-[#9a6b00]">
-                  <Phone size={14} />
-                  {detail.parent_phone}
-                </a>
-              )}
-            </div>
-            <InfoBlock
-              title={t("Здоровье и питание", "Gesundheit und Essen")}
-              warn={hasHealth(detail)}
-              rows={[
-                [t("Аллергии", "Allergien"), detail.allergies],
-                [t("Лекарства", "Medikamente"), detail.medications],
-                [t("Здоровье", "Gesundheit"), detail.health_notes],
-                [t("Питание", "Essen"), detail.diet],
-                [t("Плавание", "Schwimmen"), detail.can_swim ? (isRu ? SWIM[detail.can_swim].ru : SWIM[detail.can_swim].de) : null],
-              ]}
-            />
-            <InfoBlock
-              title={t("Для лагеря", "Fürs Camp")}
-              rows={[
-                [t("Футболка", "T-Shirt"), detail.tshirt_size],
-                [t("Хочет в отряд с", "Möchte in Gruppe mit"), detail.friend_wish],
-                [t("Комментарий", "Anmerkung"), detail.notes],
-                [t("Фото разрешены", "Fotos erlaubt"), detail.photo_consent ? t("Да", "Ja") : t("Нет", "Nein")],
-                [t("Подана", "Eingegangen"), new Date(detail.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })],
-              ]}
-            />
+            <DossierView d={dossier!} isRu={isRu} />
 
-            {detail.answers && Object.keys(detail.answers).length > 0 && (
-              <InfoBlock
-                title={t("Ответы на дополнительные вопросы", "Antworten auf zusätzliche Fragen")}
-                rows={Object.entries(detail.answers).map(([key, a]) => {
-                  const field = resolveForm(settings?.reg_form).find((x) => x.key === key);
-                  const text = field ? answerText(a.v, field, isRu) : Array.isArray(a.v) ? a.v.join(", ") : typeof a.v === "boolean" ? (a.v ? t("Да", "Ja") : t("Нет", "Nein")) : String(a.v);
-                  return [isRu ? a.l.ru : a.l.de, text] as [string, string];
-                })}
-              />
-            )}
+            <button
+              type="button"
+              onClick={() => openDossierPdf([dossier!], isRu, dossier!.name)}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#ffc93c] text-[14px] font-bold text-[#1b2431]"
+            >
+              <FileText size={16} />
+              {t("Досье одним PDF", "Dossier als PDF")}
+            </button>
 
             {detailFiles.length > 0 && (
               <div className="rounded-[18px] border border-[#ece6d3] bg-white p-4">

@@ -59,7 +59,7 @@ export const isEmailLike = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v
 
 /* ===================== КОНСТРУКТОР ФОРМЫ ===================== */
 
-export type FieldType = "text" | "textarea" | "phone" | "email" | "date" | "number" | "choice" | "multi" | "yesno" | "checkbox";
+export type FieldType = "text" | "textarea" | "phone" | "email" | "date" | "number" | "choice" | "multi" | "yesno" | "checkbox" | "signature" | "info";
 
 export type SectionId = "person" | "parents" | "health" | "camp" | "consent";
 
@@ -82,6 +82,8 @@ export const FIELD_TYPES: { id: FieldType; ru: string; de: string }[] = [
   { id: "number", ru: "Число", de: "Zahl" },
   { id: "phone", ru: "Телефон", de: "Telefon" },
   { id: "email", ru: "Почта", de: "E-Mail" },
+  { id: "signature", ru: "Подпись (рисуется пальцем)", de: "Unterschrift (mit dem Finger)" },
+  { id: "info", ru: "Текстовый блок (без ответа)", de: "Textblock (ohne Antwort)" },
 ];
 
 export type FieldOption = { value: string; ru: string; de: string };
@@ -99,6 +101,8 @@ export type FormField = {
 };
 
 /* ключи, которые нельзя ни скрыть, ни сделать необязательными */
+export const COLUMN_KEYS: string[] = [...REG_FIELDS];
+
 export const LOCKED_KEYS = ["first_name", "last_name"];
 
 /* встроенные поля, у которых варианты ответа заданы жёстко */
@@ -107,137 +111,40 @@ export const FIXED_OPTION_KEYS = ["gender", "can_swim"];
 const opt = (value: string, ru: string, de: string): FieldOption => ({ value, ru, de });
 
 export const DEFAULT_FORM: FormField[] = [
-  { key: "first_name", builtin: true, type: "text", section: "person", label: { ru: "Имя", de: "Vorname" }, required: true, enabled: true },
-  { key: "last_name", builtin: true, type: "text", section: "person", label: { ru: "Фамилия", de: "Nachname" }, required: true, enabled: true },
-  {
-    key: "gender",
-    builtin: true,
-    type: "choice",
-    section: "person",
-    label: { ru: "Пол", de: "Geschlecht" },
-    required: true,
-    enabled: true,
-    options: [opt("m", "Парень", "Junge"), opt("f", "Девушка", "Mädchen")],
-  },
-  { key: "birth_date", builtin: true, type: "date", section: "person", label: { ru: "Дата рождения", de: "Geburtsdatum" }, required: true, enabled: true },
-  { key: "city", builtin: true, type: "text", section: "person", label: { ru: "Город", de: "Wohnort" }, required: false, enabled: true },
-  { key: "phone", builtin: true, type: "phone", section: "person", label: { ru: "Твой телефон", de: "Deine Telefonnummer" }, required: false, enabled: true },
-  { key: "email", builtin: true, type: "email", section: "person", label: { ru: "Твоя почта", de: "Deine E-Mail" }, required: false, enabled: true },
-  {
-    key: "from_group",
-    builtin: true,
-    type: "text",
-    section: "person",
-    label: { ru: "Из какой церкви или группы", de: "Aus welcher Gemeinde oder Gruppe" },
-    required: false,
-    enabled: true,
-  },
-  { key: "parent_name", builtin: true, type: "text", section: "parents", label: { ru: "Имя родителя", de: "Name eines Elternteils" }, required: true, enabled: true },
-  {
-    key: "parent_phone",
-    builtin: true,
-    type: "phone",
-    section: "parents",
-    label: { ru: "Телефон родителя (на случай экстренной связи)", de: "Telefon der Eltern (für Notfälle)" },
-    required: true,
-    enabled: true,
-  },
-  {
-    key: "allergies",
-    builtin: true,
-    type: "textarea",
-    section: "health",
-    label: { ru: "Аллергии", de: "Allergien" },
-    help: { ru: "Если нет, оставь пустым", de: "Wenn keine, leer lassen" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "medications",
-    builtin: true,
-    type: "textarea",
-    section: "health",
-    label: { ru: "Лекарства, которые нужно принимать", de: "Medikamente, die genommen werden müssen" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "health_notes",
-    builtin: true,
-    type: "textarea",
-    section: "health",
-    label: { ru: "Другое, что важно знать о здоровье", de: "Weitere wichtige Gesundheitshinweise" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "diet",
-    builtin: true,
-    type: "text",
-    section: "health",
-    label: { ru: "Особенности питания (вегетарианство и т.п.)", de: "Besonderheiten beim Essen (vegetarisch usw.)" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "can_swim",
-    builtin: true,
-    type: "choice",
-    section: "health",
-    label: { ru: "Плавание", de: "Schwimmen" },
-    required: false,
-    enabled: true,
-    options: [opt("yes", "Умею", "Ja"), opt("limited", "Неуверенно", "Unsicher"), opt("no", "Не умею", "Nein")],
-  },
-  {
-    key: "tshirt_size",
-    builtin: true,
-    type: "choice",
-    section: "camp",
-    label: { ru: "Размер футболки", de: "T-Shirt-Größe" },
-    required: false,
-    enabled: true,
-    options: SHIRT_SIZES.map((s) => opt(s, s, s)),
-  },
-  {
-    key: "friend_wish",
-    builtin: true,
-    type: "text",
-    section: "camp",
-    label: { ru: "С кем хочешь в один отряд", de: "Mit wem möchtest du in eine Gruppe" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "notes",
-    builtin: true,
-    type: "textarea",
-    section: "camp",
-    label: { ru: "Что ещё нам важно знать", de: "Was wir sonst wissen sollten" },
-    required: false,
-    enabled: true,
-  },
-  {
-    key: "rules_accepted",
-    builtin: true,
-    type: "checkbox",
-    section: "consent",
-    label: { ru: "Мы ознакомились с правилами лагеря и согласны с ними.", de: "Wir kennen die Camp-Regeln und sind damit einverstanden." },
-    required: true,
-    enabled: true,
-  },
-  {
-    key: "photo_consent",
-    builtin: true,
-    type: "checkbox",
-    section: "consent",
-    label: {
-      ru: "Разрешаем фотографировать и использовать фото из лагеря в служении.",
-      de: "Wir erlauben Fotos im Camp und deren Verwendung in der Gemeindearbeit.",
-    },
-    required: false,
-    enabled: true,
-  },
+  {"key": "first_name", "builtin": true, "type": "text", "section": "person", "label": {"ru": "Имя", "de": "Vorname"}, "required": true, "enabled": true},
+  {"key": "last_name", "builtin": true, "type": "text", "section": "person", "label": {"ru": "Фамилия", "de": "Nachname"}, "required": true, "enabled": true},
+  {"key": "gender", "builtin": true, "type": "choice", "section": "person", "label": {"ru": "Пол", "de": "Geschlecht"}, "required": true, "enabled": true, "options": [{"value": "m", "ru": "Парень", "de": "Junge"}, {"value": "f", "ru": "Девушка", "de": "Mädchen"}]},
+  {"key": "birth_date", "builtin": true, "type": "date", "section": "person", "label": {"ru": "Дата рождения", "de": "Geburtsdatum"}, "required": true, "enabled": true},
+  {"key": "tshirt_size", "builtin": true, "type": "choice", "section": "person", "label": {"ru": "Размер майки", "de": "T-Shirt-Größe"}, "required": false, "enabled": true, "options": [{"value": "XS", "ru": "XS", "de": "XS"}, {"value": "S", "ru": "S", "de": "S"}, {"value": "M", "ru": "M", "de": "M"}, {"value": "L", "ru": "L", "de": "L"}, {"value": "XL", "ru": "XL", "de": "XL"}, {"value": "XXL", "ru": "XXL", "de": "XXL"}]},
+  {"key": "city", "builtin": true, "type": "text", "section": "person", "label": {"ru": "Адрес проживания", "de": "Wohnanschrift"}, "required": true, "enabled": true},
+  {"key": "phone", "builtin": true, "type": "phone", "section": "person", "label": {"ru": "Твой телефон", "de": "Deine Telefonnummer"}, "required": false, "enabled": false},
+  {"key": "email", "builtin": true, "type": "email", "section": "person", "label": {"ru": "Твоя почта", "de": "Deine E-Mail"}, "required": false, "enabled": false},
+  {"key": "from_group", "builtin": true, "type": "text", "section": "person", "label": {"ru": "Из какой церкви или группы", "de": "Aus welcher Gemeinde oder Gruppe"}, "required": false, "enabled": false},
+  {"key": "father", "builtin": true, "type": "text", "section": "parents", "label": {"ru": "Фамилия, имя и номер телефона отца", "de": "Name, Vorname des Vaters und Telefonnummer"}, "required": false, "enabled": true},
+  {"key": "mother", "builtin": true, "type": "text", "section": "parents", "label": {"ru": "Фамилия, имя и номер телефона матери", "de": "Name, Vorname der Mutter und Telefonnummer"}, "required": false, "enabled": true},
+  {"key": "parent_name", "builtin": true, "type": "text", "section": "parents", "label": {"ru": "Имя родителя", "de": "Name eines Elternteils"}, "required": false, "enabled": false},
+  {"key": "parent_phone", "builtin": true, "type": "phone", "section": "parents", "label": {"ru": "Телефон родителя (на случай экстренной связи)", "de": "Telefon der Eltern (für Notfälle)"}, "required": false, "enabled": false},
+  {"key": "insurance_holder", "builtin": true, "type": "text", "section": "parents", "label": {"ru": "Полное имя человека, на которого оформлена медицинская страховка", "de": "Hauptversicherungsnehmer (vollständige Vor- und Nachname)"}, "required": true, "enabled": true},
+  {"key": "allergies", "builtin": true, "type": "textarea", "section": "health", "label": {"ru": "Есть ли аллергия на пищевые продукты или что-то другое?", "de": "Hat das Kind eine Allergie, z.B. Lebensmittel oder ähnliches?"}, "required": true, "enabled": true, "help": {"ru": "Если нет, напишите «нет»", "de": "Wenn nein, bitte „nein“ schreiben"}},
+  {"key": "chronic", "builtin": true, "type": "textarea", "section": "health", "label": {"ru": "Есть ли у ребёнка хронические заболевания, особенности?", "de": "Leidet das Kind an chronischen Krankheiten?"}, "required": true, "enabled": true, "help": {"ru": "Если нет, напишите «нет»", "de": "Wenn nein, bitte „nein“ schreiben"}},
+  {"key": "medications", "builtin": true, "type": "textarea", "section": "health", "label": {"ru": "Мой ребёнок принимает лекарства. Название медикаментов:", "de": "Meine Tochter/mein Sohn nimmt Medikamente ein:"}, "required": false, "enabled": true, "help": {"ru": "Лекарства выдаются только по поручению врача", "de": "Diese Medikamente dürfen nur gegen Vorlage einer Bescheinigung vom Kinderarzt verabreicht werden"}},
+  {"key": "med_certificate", "builtin": true, "type": "checkbox", "section": "health", "label": {"ru": "Поручение или подтверждение врача прилагается", "de": "Bescheinigung ist vorhanden und beigelegt"}, "required": false, "enabled": true},
+  {"key": "tetanus_date", "builtin": true, "type": "date", "section": "health", "label": {"ru": "Дата последней вакцинации от столбняка", "de": "Die letzte Tetanusimpfung wurde am durchgeführt"}, "required": false, "enabled": true},
+  {"key": "health_notes", "builtin": true, "type": "textarea", "section": "health", "label": {"ru": "Другое, что важно знать о здоровье", "de": "Weitere wichtige Gesundheitshinweise"}, "required": false, "enabled": false},
+  {"key": "diet", "builtin": true, "type": "text", "section": "health", "label": {"ru": "Особенности питания (вегетарианство и т.п.)", "de": "Besonderheiten beim Essen (vegetarisch usw.)"}, "required": false, "enabled": false},
+  {"key": "can_swim", "builtin": true, "type": "choice", "section": "health", "label": {"ru": "Плавание", "de": "Schwimmen"}, "required": false, "enabled": false, "options": [{"value": "yes", "ru": "Умею", "de": "Ja"}, {"value": "limited", "ru": "Неуверенно", "de": "Unsicher"}, {"value": "no", "ru": "Не умею", "de": "Nein"}]},
+  {"key": "swim_permission", "builtin": true, "type": "choice", "section": "health", "label": {"ru": "Разрешение на купание", "de": "Badeerlaubnis"}, "required": true, "enabled": true, "options": [{"value": "yes", "ru": "Мой ребёнок может участвовать в плавании", "de": "Mein Kind darf am Schwimmen teilnehmen"}, {"value": "no", "ru": "Мой ребёнок НЕ может участвовать в плавании", "de": "Mein Kind darf am Schwimmen NICHT teilnehmen"}]},
+  {"key": "swim_mode", "builtin": true, "type": "choice", "section": "health", "label": {"ru": "Ребёнок может заходить в воду только", "de": "Mein Kind darf nur"}, "required": false, "enabled": true, "help": {"ru": "Это делается с моего прямого согласия.", "de": "Dies geschieht mit meiner ausdrücklichen Einwilligung."}, "options": [{"value": "alone", "ru": "Сам(а)", "de": "allein"}, {"value": "aids", "ru": "С плавательными средствами", "de": "mit Schwimmhilfen ins Wasser"}, {"value": "supervised", "ru": "Под присмотром руководства лагеря", "de": "unter Aufsicht der Campleitung"}]},
+  {"key": "friend_wish", "builtin": true, "type": "text", "section": "camp", "label": {"ru": "С кем хочешь в один отряд", "de": "Mit wem möchtest du in eine Gruppe"}, "required": false, "enabled": false},
+  {"key": "notes", "builtin": true, "type": "textarea", "section": "camp", "label": {"ru": "Что ещё нам важно знать", "de": "Was wir sonst wissen sollten"}, "required": false, "enabled": false},
+  {"key": "rules_info", "builtin": true, "type": "info", "section": "consent", "label": {"ru": "Правила лагеря", "de": "Camp-Regeln"}, "required": false, "enabled": true, "help": {"ru": "1. Мы избегаем использования нецензурных слов и жестов, а также не плюёмся.\n2. Мы не причиняем никому обиды и не насмехаемся над другими.\n3. Мы не угрожаем и не наносим вред другим участникам.\n4. Опасные предметы, такие как ножи, зажигалки и прочее, оставляем дома.\n5. Мы не берём чужие вещи без разрешения и относимся к ним бережно.\n6. Мы поддерживаем чистоту и порядок, убирая за собой и выбрасывая мусор в мусорные контейнеры.\n7. Мы проявляем уважение к другим участникам и следуем указаниям руководителей.\n8. Мы не проводим время в телефонах.\n\nПросим не давать ребёнку никаких электронных устройств, кроме мобильного телефона. Мы не несём ответственности за потерю или повреждение личных вещей вашего ребёнка.", "de": "1. Wir vermeiden die Verwendung von Schimpfwörtern und obszönen Gesten und spucken nicht.\n2. Wir beleidigen niemanden und machen uns nicht über andere lustig.\n3. Wir bedrohen niemanden und fügen anderen Teilnehmerinnen und Teilnehmern keinen Schaden zu.\n4. Gefährliche Gegenstände wie Messer, Feuerzeuge und Ähnliches lassen wir zu Hause.\n5. Wir nehmen keine fremden Sachen ohne Erlaubnis und gehen sorgfältig mit ihnen um.\n6. Wir achten auf Sauberkeit und Ordnung, räumen hinter uns auf und werfen Müll in die dafür vorgesehenen Abfallbehälter.\n7. Wir respektieren andere Teilnehmer und befolgen die Anweisungen der Campleitung.\n8. Wir verbringen keine Zeit an unseren Handys.\n\nBitte geben Sie Ihrem Kind keine elektronischen Geräte außer einem Handy mit. Wir übernehmen keine Verantwortung für den Verlust oder die Beschädigung persönlicher Gegenstände Ihres Kindes."}},
+  {"key": "rules_accepted", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Мы ознакомились с правилами лагеря и обсудили их с ребёнком.", "de": "Wir kennen die Camp-Regeln und haben sie mit unserem Kind besprochen."}, "required": true, "enabled": true},
+  {"key": "consent_doctor", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Мы согласны, что наш ребёнок в случае болезни может быть отведён к врачу, и даём согласие на транспортировку (в экстренных случаях будет вызвана скорая помощь).", "de": "Wir sind damit einverstanden, dass unser Kind im Krankheitsfall einem Arzt vorgestellt werden kann und erteilen die Transportgenehmigung (in Notfällen wird immer ein Rettungswagen gerufen)."}, "required": true, "enabled": true},
+  {"key": "consent_xray", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Мы даём согласие на рентген нашего ребёнка в случае необходимости.", "de": "Wir sind damit einverstanden, dass unser Kind im Notfall geröntgt werden darf."}, "required": true, "enabled": true},
+  {"key": "consent_pickup", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Мы обязуемся забрать нашего ребёнка из лагеря в максимально короткие сроки, если это будет необходимо по состоянию его здоровья или по дисциплинарным причинам (например, нарушение правил внутреннего распорядка).", "de": "Wir verpflichten uns, unser Kind schnellstmöglich aus dem Camp abzuholen, falls dies aus gesundheitlichen Gründen oder aus Gründen der Disziplin (u.a. Verstoß gegen die Hausordnung) notwendig sein sollte."}, "required": true, "enabled": true},
+  {"key": "consent_data", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Политика конфиденциальности: мы согласны, что указанные выше персональные данные будут сохранены в целях проведения подросткового лагеря.", "de": "Datenschutzerklärung: Wir erklären uns einverstanden, dass die oben angegebenen personenbezogenen Daten zum Zweck der Durchführung des Teenagercamps gespeichert werden."}, "required": true, "enabled": true},
+  {"key": "photo_consent", "builtin": true, "type": "checkbox", "section": "consent", "label": {"ru": "Мы согласны, что наш ребёнок может быть сфотографирован или заснят на видео.", "de": "Wir sind damit einverstanden, dass unser Kind fotografiert oder gefilmt werden darf."}, "required": false, "enabled": true},
+  {"key": "signature", "builtin": true, "type": "signature", "section": "consent", "label": {"ru": "Подпись родителя", "de": "Unterschrift der Eltern"}, "required": true, "enabled": true, "help": {"ru": "Нарисуйте подпись пальцем. Подпись подтверждает все согласия выше и разрешение на купание. Дата подписи сохраняется автоматически.", "de": "Bitte mit dem Finger unterschreiben. Die Unterschrift bestätigt alle Einverständnisse oben und die Badeerlaubnis. Das Datum wird automatisch gespeichert."}},
 ];
 
 const VALID_TYPES = FIELD_TYPES.map((x) => x.id);
@@ -282,7 +189,7 @@ export function resolveForm(stored: unknown): FormField[] {
           ru: str(raw.label?.ru, 200) || base.label.ru,
           de: str(raw.label?.de, 200) || base.label.de,
         },
-        help: raw.help && (str(raw.help.ru, 300) || str(raw.help.de, 300)) ? { ru: str(raw.help.ru, 300), de: str(raw.help.de, 300) } : base.help,
+        help: raw.help && (str(raw.help.ru, 3000) || str(raw.help.de, 3000)) ? { ru: str(raw.help.ru, 3000), de: str(raw.help.de, 3000) } : base.help,
         required: locked ? true : typeof raw.required === "boolean" ? raw.required : base.required,
         enabled: locked ? true : typeof raw.enabled === "boolean" ? raw.enabled : base.enabled,
         section: VALID_SECTIONS.includes(raw.section as SectionId) ? (raw.section as SectionId) : base.section,
@@ -291,7 +198,7 @@ export function resolveForm(stored: unknown): FormField[] {
         const options = cleanOptions(raw.options);
         field.options = options.length > 0 ? options : base.options;
       }
-      if (raw.help && !str(raw.help.ru, 300) && !str(raw.help.de, 300)) field.help = undefined;
+      if (raw.help && !str(raw.help.ru, 3000) && !str(raw.help.de, 3000)) field.help = undefined;
       out.push(field);
       seen.add(key);
       continue;
@@ -312,8 +219,8 @@ export function resolveForm(stored: unknown): FormField[] {
       required: raw.required === true,
       enabled: raw.enabled !== false,
     };
-    const hr = str(raw.help?.ru, 300);
-    const hd = str(raw.help?.de, 300);
+    const hr = str(raw.help?.ru, 3000);
+    const hd = str(raw.help?.de, 3000);
     if (hr || hd) field.help = { ru: hr || hd, de: hd || hr };
     if (type === "choice" || type === "multi") {
       field.options = cleanOptions(raw.options);
