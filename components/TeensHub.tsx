@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+
+import TeensGames from "@/components/games/TeensGames";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarOff,
@@ -1184,15 +1186,7 @@ export default function TeensHub() {
   );
 
   /* ---------- вкладка «Я» ---------- */
-  const games = (
-    <div className="flex flex-col items-center px-6 py-16 text-center">
-      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#ffc93c] text-[#1b2431]">
-        <Gamepad2 className="h-9 w-9" strokeWidth={2} />
-      </div>
-      <h2 className="text-xl font-extrabold text-[#1b2431]">{t.gamesTitle}</h2>
-      <p className="mt-2 max-w-xs text-sm text-[#7a7466]">{t.gamesText}</p>
-    </div>
-  );
+  const games = <TeensGames lang={lang === "ru" ? "ru" : "de"} />;
 
   const mine = (
     <>
