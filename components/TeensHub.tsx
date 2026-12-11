@@ -145,6 +145,9 @@ const TEXT = {
     enable: "Einschalten",
     disable: "Ausschalten",
     enabled: "Benachrichtigungen sind an",
+    gateTitle: "Schalte die Benachrichtigungen ein",
+    gateText: "Ohne Benachrichtigungen verpasst du Unterricht, Termine und Neuigkeiten. Das ist für alle in der Gruppe nötig, danach geht es sofort weiter.",
+    gateDenied: "Die Benachrichtigungen sind blockiert. Öffne die Einstellungen von Browser oder App, erlaube Benachrichtigungen für diese Seite und tippe dann nochmal.",
     iosTitle: "Zuerst auf den Home-Bildschirm",
     iosSteps: "Tippe unten auf Teilen, dann auf „Zum Home-Bildschirm“. Öffne die App von dort und schalte die Benachrichtigungen ein.",
     unsupported: "Dieser Browser unterstützt keine Benachrichtigungen.",
@@ -212,6 +215,9 @@ const TEXT = {
     enable: "Включить",
     disable: "Выключить",
     enabled: "Уведомления включены",
+    gateTitle: "Включи уведомления",
+    gateText: "Без уведомлений ты пропустишь уроки, встречи и новости. Это нужно всем в группе. Включишь, и сразу пойдёшь дальше.",
+    gateDenied: "Уведомления заблокированы. Открой настройки браузера или приложения, разреши уведомления для этого сайта и нажми кнопку ещё раз.",
     iosTitle: "Сначала на главный экран",
     iosSteps: "Нажми внизу «Поделиться», затем «На экран Домой». Открой приложение оттуда и включи уведомления.",
     unsupported: "Этот браузер не поддерживает уведомления.",
@@ -312,6 +318,7 @@ export default function TeensHub() {
   const [supported, setSupported] = useState(true);
   const [iosInstall, setIosInstall] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [pushChecked, setPushChecked] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState("");
 
@@ -454,7 +461,10 @@ export default function TeensHub() {
         .register("/sw.js")
         .then((registration) => registration.pushManager.getSubscription())
         .then((subscription) => setSubscribed(Boolean(subscription)))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => setPushChecked(true));
+    } else {
+      setPushChecked(true);
     }
 
     load();
@@ -1267,16 +1277,7 @@ export default function TeensHub() {
                 </div>
               ) : !supported ? (
                 <p className="mt-3 text-[12px] text-[#8a8678]">{t.unsupported}</p>
-              ) : subscribed ? (
-                <button
-                  type="button"
-                  disabled={pushBusy}
-                  onClick={disablePush}
-                  className="mt-3 h-10 w-full rounded-xl border border-[#e9e3d3] text-[13px] font-bold text-[#6f6a5c] disabled:opacity-50"
-                >
-                  {t.disable}
-                </button>
-              ) : (
+              ) : subscribed ? null : (
                 <button
                   type="button"
                   disabled={pushBusy}
@@ -1420,6 +1421,49 @@ export default function TeensHub() {
       </nav>
 
       <CelebrationLayer lang={lang} event={celebration} onDone={() => setCelebration(null)} />
+
+      {pushChecked && !subscribed && (supported || iosInstall) && (
+        <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-y-auto bg-[#1b2431] px-6 py-10 text-center text-white">
+          <TeensAnimStyles />
+          <span className="tp-float flex h-24 w-24 items-center justify-center rounded-full bg-[#ffc93c] text-[#1b2431]">
+            <BellRing size={44} strokeWidth={2.2} />
+          </span>
+          <h2 className="mt-6 text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{t.gateTitle}</h2>
+          <p className="mt-3 max-w-sm text-[15px] leading-6 text-white/75">{t.gateText}</p>
+
+          {iosInstall ? (
+            <div className="mt-6 w-full max-w-sm rounded-2xl bg-white/10 p-4 text-left">
+              <p className="flex items-center gap-2 text-[14px] font-bold"><Share size={15} />{t.iosTitle}</p>
+              <p className="mt-2 text-[13px] leading-5 text-white/80">{t.iosSteps}</p>
+              <button
+                type="button"
+                onClick={() => setInstallOpen(true)}
+                className="mt-3 h-11 w-full rounded-full bg-[#ffc93c] text-[14px] font-extrabold text-[#1b2431]"
+              >
+                {t.installOpen}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={pushBusy}
+              onClick={enablePush}
+              style={{ touchAction: "manipulation" }}
+              className="mt-8 flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-full bg-[#ffc93c] text-[17px] font-extrabold text-[#1b2431] shadow-[0_8px_22px_rgba(0,0,0,0.3)] disabled:opacity-60"
+            >
+              {pushBusy ? <Loader2 size={18} className="animate-spin" /> : <Bell size={18} />}
+              {t.enable}
+            </button>
+          )}
+
+          {pushMessage && (
+            <p className="mt-4 max-w-sm rounded-xl bg-white/10 px-4 py-3 text-[13px] font-semibold leading-5 text-[#ffc93c]">
+              {pushMessage === t.denied ? t.gateDenied : pushMessage}
+            </p>
+          )}
+        </div>
+      )}
+
 
       {installOpen && (
         <TeensInstall
