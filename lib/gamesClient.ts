@@ -12,7 +12,7 @@ export type Payload<V> = {
   closed?: boolean;
   needJoin?: boolean;
   disabled?: boolean;
-  room?: { code: string; type: "quiz" | "mafia"; status: string; mode: string };
+  room?: { code: string; type: "quiz" | "mafia" | "draw"; status: string; mode: string };
   nickname?: string;
   error?: string;
 };
@@ -21,6 +21,7 @@ export function useGameRoom<V extends { phase: string; q?: number; round?: numbe
   code: string,
   fetcher: () => Promise<Payload<V>>,
   isHost: boolean,
+  onCanvas?: () => void,
 ) {
   const [data, setData] = useState<Payload<V> | null>(null);
   const offset = useRef(0);
@@ -32,9 +33,11 @@ export function useGameRoom<V extends { phase: string; q?: number; round?: numbe
   const key = useRef("");
   const fetcherRef = useRef(fetcher);
   const runRef = useRef<() => void>(() => {});
+  const canvasRef = useRef<(() => void) | undefined>(onCanvas);
 
   useEffect(() => {
     fetcherRef.current = fetcher;
+    canvasRef.current = onCanvas;
   });
 
   const run = useCallback(async () => {
@@ -89,6 +92,7 @@ export function useGameRoom<V extends { phase: string; q?: number; round?: numbe
 
     const ch = supabase.channel(`game-${code}`, { config: { broadcast: { self: false } } });
     ch.on("broadcast", { event: "tick" }, () => refresh());
+    ch.on("broadcast", { event: "canvas" }, () => canvasRef.current?.());
     if (isHost) ch.on("broadcast", { event: "ans" }, () => refresh());
     ch.subscribe();
     chan.current = ch;
@@ -103,7 +107,7 @@ export function useGameRoom<V extends { phase: string; q?: number; round?: numbe
     };
   }, [code, isHost, refresh]);
 
-  const notify = useCallback((event: "tick" | "ans") => {
+  const notify = useCallback((event: "tick" | "ans" | "canvas") => {
     chan.current?.send({ type: "broadcast", event, payload: {} });
   }, []);
 
@@ -112,15 +116,19 @@ export function useGameRoom<V extends { phase: string; q?: number; round?: numbe
 }
 
 /* перерисовывать экран несколько раз в секунду (таймеры) */
-export function useTick(ms = 200) {
+export function useTick(ms = 200, enabled = true) {
   const [, set] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     const id = setInterval(() => set((x) => x + 1), ms);
     return () => clearInterval(id);
-  }, [ms]);
+  }, [ms, enabled]);
 }
 
 /* ---------- общие описания ---------- */
+export const COLORS_DRAW = ["#1B2431", "#D94B4B", "#3B6EA5", "#2F7D5B", "#FFC93C", "#8A5A2B", "#FFFFFF"];
+export const WIDTHS_DRAW = [5, 12, 26];
+
 export const AVATAR_ICONS = ["anchor", "bird", "ship", "mountain", "sun", "moon", "crown", "flame", "star", "shield", "sprout", "heart", "zap", "trophy", "gem", "compass"] as const;
 
 export const AVATAR_COLORS = [

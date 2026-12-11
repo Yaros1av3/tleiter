@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronRight, Gamepad2, Loader2, Moon, Swords } from "lucide-react";
+import { ChevronRight, Gamepad2, Loader2, Moon, Paintbrush, Swords } from "lucide-react";
 
-type Room = { code: string; type: "quiz" | "mafia"; status: string; mode: string; host: string | null; joined: boolean };
+type Room = { code: string; type: "quiz" | "mafia" | "draw"; status: string; mode: string; host: string | null; joined: boolean };
 type State = { enabled: boolean; rooms: Room[] } | null;
 
 const TX = {
@@ -16,6 +16,7 @@ const TX = {
     offText: "Служители откроют их, когда будет время поиграть.",
     quiz: "Квиз",
     mafia: "Мафия",
+    draw: "Рисуй и угадывай",
     team: "командами",
     solo: "каждый сам за себя",
     join: "Войти",
@@ -33,6 +34,7 @@ const TX = {
     offText: "Die Leitung öffnet sie, wenn Zeit zum Spielen ist.",
     quiz: "Quiz",
     mafia: "Mafia",
+    draw: "Malen und Raten",
     team: "in Teams",
     solo: "jeder für sich",
     join: "Beitreten",
@@ -89,7 +91,7 @@ export default function TeensGames({ lang }: { lang: "ru" | "de" }) {
       <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{t.open}</p>
       <div className="mt-3 space-y-3">
         {state.rooms.map((r) => {
-          const Icon = r.type === "mafia" ? Moon : Swords;
+          const Icon = r.type === "mafia" ? Moon : r.type === "draw" ? Paintbrush : Swords;
           return (
             <button
               key={r.code}
@@ -101,7 +103,7 @@ export default function TeensGames({ lang }: { lang: "ru" | "de" }) {
                 <Icon size={26} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[18px] font-extrabold text-[#1b2431]">{r.type === "mafia" ? t.mafia : t.quiz}</span>
+                <span className="block text-[18px] font-extrabold text-[#1b2431]">{r.type === "mafia" ? t.mafia : r.type === "draw" ? t.draw : t.quiz}</span>
                 <span className="block truncate text-[13px] text-[#7a7466]">
                   {r.type === "quiz" ? (r.mode === "team" ? t.team : t.solo) + " · " : ""}
                   {r.status === "lobby" ? t.waiting : t.running}

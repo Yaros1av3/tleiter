@@ -25,7 +25,6 @@ import {
   Users,
   UserRound,
   ArrowUpDown,
-  Gamepad2,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -853,14 +852,6 @@ export default function Home() {
         ? "Кто пришёл, статистика и что видят подростки"
         : "Anwesenheit, Statistik und Teens-Ansicht",
       icon: ClipboardList,
-    },
-    {
-      href: "/games",
-      label: isRu ? "Игры" : "Spiele",
-      description: isRu
-        ? "Квиз и мафия для урока, доступ для подростков"
-        : "Quiz und Mafia für den Unterricht, Zugriff für Teens",
-      icon: Gamepad2,
     },
     {
       href: "/birthdays",

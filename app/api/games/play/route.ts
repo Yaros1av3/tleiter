@@ -4,7 +4,9 @@ import { getParticipant } from "@/lib/bcAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   ROOM_TTL_MS,
+  canvasAct,
   cleanNick,
+  drawGuess,
   gameEnabled,
   getSettings,
   loadPlayers,
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
     if (players.some((x) => x.nickname.toLowerCase() === nickname.toLowerCase())) {
       return NextResponse.json({ error: "nick_taken" }, { status: 409 });
     }
-    const avatar = typeof body.avatar === "string" && /^[a-z]{2,12}:\d$/.test(body.avatar) ? body.avatar : "star:0";
+    const avatar = typeof body.avatar === "string" && /^[a-z]{2,12}:\d$/.test(body.avatar) ? body.avatar : "angel:0";
 
     const { error } = await sb.from("game_players").insert({ room_id: room.id, participant_id: p.id, nickname, avatar });
     if (error) return NextResponse.json({ error: error.code === "23505" ? "nick_taken" : "db" }, { status: 409 });
@@ -96,6 +98,17 @@ export async function POST(req: Request) {
   if ((body.action === "night" || body.action === "vote") && room.type === "mafia") {
     const r = await mafiaAct(room, me, body.action, Number(body.target), players);
     return NextResponse.json(r === "ok" ? { ok: true } : { error: r }, { status: r === "ok" ? 200 : 409 });
+  }
+
+  if (room.type === "draw") {
+    if (body.action === "guess") {
+      const r = await drawGuess(room, me, String(body.text ?? ""));
+      return NextResponse.json({ result: r });
+    }
+    if (body.action === "draw" || body.action === "undo" || body.action === "clear") {
+      const ok = await canvasAct(room, me, body.action, body.chunks);
+      return NextResponse.json(ok ? { ok: true } : { error: "notdrawer" }, { status: ok ? 200 : 409 });
+    }
   }
 
   return NextResponse.json({ error: "bad" }, { status: 400 });

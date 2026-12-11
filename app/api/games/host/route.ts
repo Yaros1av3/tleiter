@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const sb = getSupabaseAdmin();
 
   if (body.action === "create") {
-    const type = body.type === "mafia" ? "mafia" : body.type === "quiz" ? "quiz" : null;
+    const type = body.type === "mafia" ? "mafia" : body.type === "quiz" ? "quiz" : body.type === "draw" ? "draw" : null;
     if (!type) return NextResponse.json({ error: "bad" }, { status: 400 });
 
     let hostName: string | null = null;
@@ -39,9 +39,17 @@ export async function POST(req: Request) {
       quizSetId = set.id as number;
       mode = body.mode === "team" ? "team" : "solo";
       config.teams = Math.min(4, Math.max(2, Number(body.teams) || 2));
+    } else if (type === "draw") {
+      config.lang = body.lang === "de" ? "de" : "ru";
+      config.time = [60, 90, 120].includes(Number(body.time)) ? Number(body.time) : 90;
+      config.cycles = Math.min(3, Math.max(1, Number(body.cycles) || 1));
+      config.words = typeof body.words === "string"
+        ? body.words.split("\n").map((w: string) => w.trim().slice(0, 40)).filter(Boolean).slice(0, 200)
+        : [];
     } else {
       config.prophet = body.prophet !== false;
       config.healer = body.healer !== false;
+      config.manual = body.manual !== false;
       config.dayTime = [60, 120, 180, 300].includes(Number(body.dayTime)) ? Number(body.dayTime) : 120;
     }
 

@@ -18,11 +18,14 @@ export type MafiaViewData = {
   winner: "traitors" | "disciples" | null;
   players: MafiaPlayer[];
   config: { prophet: boolean; healer: boolean };
-  mine?: { role: string | null; alive: boolean; check: { round: number; nickname: string; traitor: boolean } | null; mates: string[]; nightDone: boolean; voted: boolean };
+  mine?: { role: string | null; alive: boolean; check: { round: number; nickname: string; traitor: boolean } | null; mates: string[]; nightDone: boolean; voted: boolean; canSelfHeal?: boolean };
   nightDone?: number;
   voteDone?: number;
   aliveCount?: number;
   roles?: Record<string, string | null>;
+  nightPicks?: Record<string, number>;
+  votePicks?: Record<string, number>;
+  manual?: boolean;
 };
 
 const ROLE = {
@@ -30,13 +33,13 @@ const ROLE = {
     traitor: { name: "Предатель", text: "Ты один из предателей, как Иуда среди учеников. Ночью вы вместе выбираете, кого убрать. Днём притворяйся верным учеником." },
     disciple: { name: "Ученик", text: "Ты верный ученик. Днём слушай всех, ищи предателей и голосуй." },
     prophet: { name: "Пророк", text: "Каждую ночь ты можешь узнать, предатель ли выбранный игрок. Используй это умно и не выдавай себя." },
-    healer: { name: "Целитель", text: "Каждую ночь ты можешь спасти одного игрока, даже себя. Если предатели выберут его, он выживет." },
+    healer: { name: "Целитель", text: "Каждую ночь ты можешь спасти одного игрока. Себя можно спасти только один раз за игру. Если предатели выберут того, кого ты спасаешь, он выживет." },
   },
   de: {
     traitor: { name: "Verräter", text: "Du bist einer der Verräter, wie Judas unter den Jüngern. Nachts wählt ihr zusammen ein Opfer. Tagsüber tust du so, als wärst du treu." },
     disciple: { name: "Jünger", text: "Du bist ein treuer Jünger. Tagsüber hörst du zu, suchst die Verräter und stimmst ab." },
     prophet: { name: "Prophet", text: "Jede Nacht kannst du prüfen, ob ein Spieler ein Verräter ist. Nutze das klug und verrate dich nicht." },
-    healer: { name: "Heiler", text: "Jede Nacht kannst du einen Spieler retten, auch dich selbst. Wählen ihn die Verräter, überlebt er." },
+    healer: { name: "Heiler", text: "Jede Nacht kannst du einen Spieler retten. Dich selbst nur einmal pro Spiel. Wählen die Verräter ihn, überlebt er." },
   },
 } as const;
 
@@ -55,6 +58,15 @@ const TX = {
     pickCheck: "Кого проверить?",
     pickPray: "Помолись за кого-нибудь, пока город спит",
     confirm: "Подтвердить",
+    skipVote: "Никого не изгонять",
+    skipped: "Ты проголосовал за то, чтобы никого не изгонять.",
+    pult: "Пульт ведущего",
+    showAll: "Показать роли и выборы",
+    hideAll: "Скрыть роли и выборы",
+    waiting: "ещё не выбрал",
+    skipWord: "никого",
+    manualHint: "Ты ведёшь игру сам: говори «ночь», «день», «голосование» и нажимай кнопки внизу.",
+    healLeft: "Себя можно спасти один раз",
     done: "Выбор сделан",
     waitNight: "Ждём остальных",
     dead: "Ты выбыл. Наблюдай за игрой.",
@@ -90,6 +102,15 @@ const TX = {
     pickCheck: "Wen prüfst du?",
     pickPray: "Bete für jemanden, während die Stadt schläft",
     confirm: "Bestätigen",
+    skipVote: "Niemanden verbannen",
+    skipped: "Du hast dafür gestimmt, niemanden zu verbannen.",
+    pult: "Pult der Leitung",
+    showAll: "Rollen und Wahlen zeigen",
+    hideAll: "Rollen und Wahlen verbergen",
+    waiting: "noch nicht gewählt",
+    skipWord: "niemand",
+    manualHint: "Du leitest selbst: sag „Nacht“, „Tag“, „Abstimmung“ und tippe die Knöpfe unten.",
+    healLeft: "Dich selbst kannst du einmal retten",
     done: "Auswahl gespeichert",
     waitNight: "Wir warten auf die anderen",
     dead: "Du bist raus. Schau dem Spiel zu.",
@@ -141,9 +162,9 @@ function Timer({ v, now, big }: { v: MafiaViewData; now: () => number; big?: boo
 }
 
 function Picker({
-  v, lang, prompt, onPick, allowSelf, label,
+  v, lang, prompt, onPick, allowSelf, label, onSkip, skipLabel, hint,
 }: {
-  v: MafiaViewData; lang: Lang; prompt: string; onPick: (id: number) => void; allowSelf: boolean; label: string;
+  v: MafiaViewData; lang: Lang; prompt: string; onPick: (id: number) => void; allowSelf: boolean; label: string; onSkip?: () => void; skipLabel?: string; hint?: string;
 }) {
   const t = TX[lang];
   const [sel, setSel] = useState<number | null>(null);
@@ -151,6 +172,7 @@ function Picker({
   return (
     <div>
       <p className="text-lg font-extrabold text-[#1b2431]">{prompt}</p>
+      {hint && <p className="mt-1 text-[13px] text-[#7a7466]">{hint}</p>}
       <div className="mt-3 grid gap-2">
         {list.map((p) => (
           <button
@@ -173,6 +195,11 @@ function Picker({
       >
         {label || t.confirm}
       </button>
+      {onSkip && (
+        <button type="button" onClick={onSkip} className="mt-2 h-12 w-full rounded-full bg-white text-[15px] font-bold text-[#1b2431] ring-1 ring-[#e2dcc8]">
+          {skipLabel}
+        </button>
+      )}
     </div>
   );
 }
@@ -207,26 +234,38 @@ export default function MafiaView({
 
   /* ---------- экран ведущего (бимер) ---------- */
   if (host) {
+    const nameOf = (id: number | undefined) => v.players.find((p) => p.id === id)?.nickname ?? "";
     const rolesPanel = v.roles && (
-      <div className="mt-6">
-        <button type="button" onClick={() => setPeek(!peek)} className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold ring-1 ring-[#ece6d3]">
-          {peek ? <EyeOff size={15} /> : <Eye size={15} />}
-          {peek ? t.hide : t.peek}
+      <div className="mt-5">
+        <button type="button" onClick={() => setPeek(!peek)} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1b2431] px-4 py-3 text-[14px] font-bold text-[#ffc93c]">
+          {peek ? <EyeOff size={16} /> : <Eye size={16} />}
+          {peek ? t.hideAll : t.showAll}
         </button>
         {peek && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {v.players.map((p) => (
-              <span key={p.id} className="rounded-full bg-[#1b2431] px-3 py-1 text-[13px] font-semibold text-white">
-                {p.nickname}: {roleName(lang, v.roles![p.id])}
-              </span>
-            ))}
+          <div className="mt-3 space-y-1.5">
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#9a6b00]">{t.pult}</p>
+            {v.players.map((p) => {
+              const r = v.roles![p.id];
+              const pick = v.phase === "night" ? v.nightPicks?.[p.id] : v.phase === "vote" ? v.votePicks?.[p.id] : undefined;
+              const pickText = !p.alive ? "" : v.phase !== "night" && v.phase !== "vote" ? "" : pick === undefined ? t.waiting : pick === 0 ? t.skipWord : nameOf(pick);
+              return (
+                <div key={p.id} className={"flex items-center gap-2.5 rounded-2xl bg-white px-3 py-2 ring-1 ring-[#ece6d3] " + (p.alive ? "" : "opacity-50")}>
+                  <GameAvatar avatar={p.avatar} size={30} dim={!p.alive} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-bold text-[#1b2431]">{p.nickname}</p>
+                    {pickText && <p className={"truncate text-[12px] " + (pick === undefined ? "text-[#a09a88]" : "font-semibold text-[#1b2431]")}>{pick === undefined ? pickText : "→ " + pickText}</p>}
+                  </div>
+                  <span className={"shrink-0 text-[12px] font-bold " + (r === "traitor" ? "text-[#b94a3e]" : "text-[#2f7d5b]")}>{roleName(lang, r)}</span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
     );
 
     const playersRow = (
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {v.players.map((p) => <PlayerChip key={p.id} nickname={p.nickname} avatar={p.avatar} dim={!p.alive} />)}
       </div>
     );
@@ -261,15 +300,16 @@ export default function MafiaView({
     return (
       <div className="py-4">
         <div className="text-center">
-          <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#1b2431] text-[#ffc93c]"><Icon size={40} /></span>
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#1b2431] text-[#ffc93c] md:h-20 md:w-20"><Icon size={30} /></span>
           <p className="mt-3 text-[13px] font-bold uppercase tracking-[0.14em] text-[#9a6b00]">{t.round} {v.round}</p>
-          <h2 className="mt-1 text-4xl font-extrabold text-[#1b2431] md:text-6xl">{head.title}</h2>
+          <h2 className="mt-1 text-3xl font-extrabold text-[#1b2431] md:text-6xl">{head.title}</h2>
           {head.sub && <p className="mt-2 text-xl text-[#5b5a50] md:text-2xl">{head.sub}</p>}
           <div className="mt-4"><Timer v={v} now={now} big /></div>
           {done !== null && <p className="mt-2 text-xl font-bold text-[#1b2431]">{done} / {v.aliveCount}</p>}
         </div>
-        {v.announce && <div className="mx-auto mt-6 max-w-2xl text-center md:text-xl"><Announce v={v} lang={lang} /></div>}
-        <p className="mt-6 text-[13px] font-bold uppercase tracking-[0.14em] text-[#9a6b00]">{t.alive}: {aliveList.length}</p>
+        {v.announce && <div className="mx-auto mt-5 max-w-2xl text-center md:text-xl"><Announce v={v} lang={lang} /></div>}
+        {v.phase === "roles" && <p className="mx-auto mt-4 max-w-md text-center text-[14px] text-[#5b5a50]">{t.manualHint}</p>}
+        <p className="mt-5 text-[13px] font-bold uppercase tracking-[0.14em] text-[#9a6b00]">{t.alive}: {aliveList.length}</p>
         {playersRow}
         {rolesPanel}
       </div>
@@ -345,7 +385,7 @@ export default function MafiaView({
             <p className="text-[14px] text-[#7a7466]">{t.waitNight}</p>
           </div>
         ) : (
-          <Picker v={v} lang={lang} prompt={prompt} allowSelf={role === "healer"} onPick={(id) => onNight?.(id)} label={t.confirm} />
+          <Picker v={v} lang={lang} prompt={prompt} allowSelf={role === "healer" && !!mine.canSelfHeal} hint={role === "healer" && !mine.canSelfHeal ? "" : role === "healer" ? t.healLeft : ""} onPick={(id) => onNight?.(id)} label={t.confirm} />
         )}
         <details className="rounded-2xl bg-white px-4 py-3 text-[14px] ring-1 ring-[#ece6d3]">
           <summary className="cursor-pointer font-bold text-[#1b2431]">{t.yourRole}: {roleInfo?.name}</summary>
@@ -387,7 +427,7 @@ export default function MafiaView({
           <p className="text-[14px] text-[#7a7466]">{t.waitNight}</p>
         </div>
       ) : (
-        <Picker v={v} lang={lang} prompt={t.voteSub} allowSelf={false} onPick={(id) => onVote?.(id)} label={t.confirm} />
+        <Picker v={v} lang={lang} prompt={t.voteSub} allowSelf={false} onPick={(id) => onVote?.(id)} label={t.confirm} onSkip={() => onVote?.(0)} skipLabel={t.skipVote} />
       )}
     </div>
   );

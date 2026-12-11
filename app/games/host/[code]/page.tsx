@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowLeft, Loader2, Play, SkipForward, Users, X } from "lucide-react";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import MafiaView, { type MafiaViewData } from "@/components/games/MafiaView";
+import DrawView, { type CanvasData, type DrawViewData } from "@/components/games/DrawView";
 import QuizView, { type QuizViewData } from "@/components/games/QuizView";
 import { PlayerChip } from "@/components/games/GameParts";
 import { useGameRoom, type Payload } from "@/lib/gamesClient";
 import { bcCall } from "@/lib/bcAdminClient";
 
-type View = (QuizViewData | MafiaViewData) & { phase: string; q?: number; round?: number };
+type View = (QuizViewData | MafiaViewData | DrawViewData) & { phase: string; q?: number; round?: number };
 const MAFIA_MIN = 5;
 
 export default function HostGamePage() {
@@ -23,10 +24,17 @@ export default function HostGamePage() {
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
+  const [canvasTick, setCanvasTick] = useState(0);
   const { data, refresh, notify, now } = useGameRoom<View>(
     code,
     async () => (await bcCall<Payload<View>>("GET", `/api/games/state?code=${code}`)).data as Payload<View>,
     true,
+    () => setCanvasTick((n) => n + 1),
+  );
+  const fetchCanvas = useCallback(
+    async (since: number, rev: number) =>
+      (await bcCall<CanvasData>("GET", `/api/games/canvas?code=${code}&since=${since}&rev=${rev}`)).data as CanvasData,
+    [code],
   );
 
   async function act(action: string, extra: Record<string, unknown> = {}) {
@@ -60,24 +68,29 @@ export default function HostGamePage() {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#faf8f3] px-6 text-center text-[#1b2431]">
         <p className="text-lg font-bold">{t("Игра закрыта", "Das Spiel ist beendet")}</p>
-        <Link href="/games" className="rounded-full bg-[#1b2431] px-5 py-2.5 text-[14px] font-bold text-[#ffc93c]">{t("К играм", "Zu den Spielen")}</Link>
+        <Link href="/rsvp?tab=games" className="rounded-full bg-[#1b2431] px-5 py-2.5 text-[14px] font-bold text-[#ffc93c]">{t("К играм", "Zu den Spielen")}</Link>
       </main>
     );
   }
 
   const isQuiz = v.room.type === "quiz";
+  const isDraw = v.room.type === "draw";
   const players = v.players as { id: number; nickname: string; avatar: string | null }[];
   const phase = v.phase;
 
   /* кнопки управления по этапам */
   let main: { label: string; action: string; disabled?: boolean } | null = null;
   if (phase === "lobby") {
-    const need = isQuiz ? 1 : MAFIA_MIN;
+    const need = isQuiz ? 1 : isDraw ? 2 : MAFIA_MIN;
     main = { label: t("Начать игру", "Spiel starten"), action: "start", disabled: players.length < need };
   } else if (isQuiz) {
     const qv = v as QuizViewData;
     if (phase === "question") main = { label: t("Показать ответ", "Antwort zeigen"), action: "reveal" };
     else if (phase === "reveal") main = { label: qv.q + 1 >= qv.total ? t("Итоги игры", "Ergebnis") : t("Следующий вопрос", "Nächste Frage"), action: "next" };
+  } else if (isDraw) {
+    const dv = v as DrawViewData;
+    if (phase === "draw") main = { label: t("Показать слово", "Wort zeigen"), action: "reveal" };
+    else if (phase === "reveal") main = { label: dv.round + 1 >= dv.rounds ? t("Итоги игры", "Ergebnis") : t("Дальше", "Weiter"), action: "next" };
   } else if (phase !== "over") {
     const labels: Record<string, string> = {
       roles: t("Начать ночь", "Nacht beginnen"),
@@ -94,7 +107,7 @@ export default function HostGamePage() {
     <main className="min-h-screen bg-[#faf8f3] px-4 pb-52 pt-5 md:pb-32 text-[#1b2431]">
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <Link href="/games" className="flex items-center gap-1.5 text-[13px] font-semibold text-[#6f6a5c]">
+          <Link href="/rsvp?tab=games" className="flex items-center gap-1.5 text-[13px] font-semibold text-[#6f6a5c]">
             <ArrowLeft size={15} />
             {t("К играм", "Zu den Spielen")}
           </Link>
@@ -103,7 +116,7 @@ export default function HostGamePage() {
 
         {phase === "lobby" ? (
           <div className="text-center">
-            <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{isQuiz ? t("Квиз", "Quiz") : t("Мафия", "Mafia")}</p>
+            <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{isQuiz ? t("Квиз", "Quiz") : isDraw ? t("Рисуй и угадывай", "Malen und Raten") : t("Мафия", "Mafia")}</p>
             <h1 className="mt-2 text-3xl font-extrabold md:text-5xl">{t("Заходите в игру", "Kommt ins Spiel")}</h1>
             <p className="mx-auto mt-3 max-w-xl text-lg text-[#5b5a50] md:text-2xl">
               {t("Открой приложение, вкладка «Игры», и нажми на эту игру.", "App öffnen, Tab „Spiele“, dieses Spiel antippen.")}
@@ -112,7 +125,7 @@ export default function HostGamePage() {
             <p className="mt-8 flex items-center justify-center gap-2 text-xl font-bold">
               <Users size={22} />
               {players.length}
-              {!isQuiz && <span className="text-[15px] font-semibold text-[#7a7466]">({t("нужно минимум", "mindestens")} {MAFIA_MIN})</span>}
+              {!isQuiz && !isDraw && <span className="text-[15px] font-semibold text-[#7a7466]">({t("нужно минимум", "mindestens")} {MAFIA_MIN})</span>}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2.5">
               {players.map((p) => (
@@ -125,6 +138,8 @@ export default function HostGamePage() {
               ))}
             </div>
           </div>
+        ) : isDraw ? (
+          <DrawView v={v as DrawViewData} now={now} lang={lang} host fetchCanvas={fetchCanvas} canvasTick={canvasTick} />
         ) : isQuiz ? (
           <QuizView v={v as QuizViewData} now={now} lang={lang} host />
         ) : (
@@ -145,7 +160,12 @@ export default function HostGamePage() {
               <button type="button" onClick={() => (finished ? act("close") : setConfirmClose(true))} className="h-12 rounded-full bg-white px-5 text-[14px] font-semibold ring-1 ring-[#e2dcc8]">
                 {finished ? t("Закрыть", "Schließen") : t("Завершить", "Beenden")}
               </button>
-              {isQuiz && (phase === "question" || phase === "reveal") && (
+              {!isQuiz && !isDraw && (phase === "day" || phase === "vote") && (
+                <button type="button" disabled={busy} onClick={() => act("skipvote")} className="h-12 rounded-full bg-white px-4 text-[14px] font-semibold ring-1 ring-[#e2dcc8]">
+                  {t("Без голосования", "Ohne Abstimmung")}
+                </button>
+              )}
+              {(isQuiz ? phase === "question" || phase === "reveal" : isDraw && (phase === "draw" || phase === "reveal")) && (
                 <button type="button" disabled={busy} onClick={() => act("finish")} className="h-12 rounded-full bg-white px-5 text-[14px] font-semibold ring-1 ring-[#e2dcc8]">
                   {t("К итогам", "Zum Ergebnis")}
                 </button>

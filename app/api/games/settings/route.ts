@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!staff?.isAdmin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const body = await req.json().catch(() => null);
   const key = String(body?.key ?? "");
-  if (!["all", "quiz", "mafia"].includes(key)) return NextResponse.json({ error: "bad" }, { status: 400 });
+  if (!["all", "quiz", "mafia", "draw"].includes(key)) return NextResponse.json({ error: "bad" }, { status: 400 });
   await getSupabaseAdmin().from("game_settings").upsert({ key, enabled: !!body.enabled });
   return NextResponse.json({ ok: true, settings: await getSettings() });
 }

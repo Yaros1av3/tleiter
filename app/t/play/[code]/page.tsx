@@ -2,22 +2,24 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
+import DrawView, { type CanvasData, type Chunk, type DrawViewData } from "@/components/games/DrawView";
 import MafiaView, { type MafiaViewData } from "@/components/games/MafiaView";
 import QuizView, { type QuizViewData } from "@/components/games/QuizView";
 import { GameAvatar } from "@/components/games/GameParts";
-import { AVATAR_COLORS, AVATAR_ICONS, useGameRoom, type Lang, type Payload } from "@/lib/gamesClient";
+import { CHARACTERS } from "@/components/games/Characters";
+import { AVATAR_COLORS, useGameRoom, type Lang, type Payload } from "@/lib/gamesClient";
 
-type View = (QuizViewData | MafiaViewData) & { phase: string; q?: number; round?: number };
+type View = (QuizViewData | MafiaViewData | DrawViewData) & { phase: string; q?: number; round?: number };
 
 const TX = {
   ru: {
     back: "Назад",
     join: "Войти в игру",
     nick: "Твой ник в игре",
-    pick: "Выбери персонажа",
+    pick: "Выбери героя",
     taken: "Такой ник уже занят, придумай другой",
     started: "Игра уже началась, зайти нельзя",
     full: "В комнате нет мест",
@@ -29,6 +31,7 @@ const TX = {
     leave: "Выйти",
     quiz: "Квиз",
     mafia: "Мафия",
+    draw: "Рисуй и угадывай",
     late: "Ответ не успел засчитаться",
   },
   de: {
@@ -47,6 +50,7 @@ const TX = {
     leave: "Verlassen",
     quiz: "Quiz",
     mafia: "Mafia",
+    draw: "Malen und Raten",
     late: "Antwort kam zu spät",
   },
 };
@@ -66,6 +70,7 @@ export default function PlayPage() {
       .catch(() => {});
   }, []);
 
+  const [canvasTick, setCanvasTick] = useState(0);
   const { data, refresh, notify, now } = useGameRoom<View>(
     code,
     async () => {
@@ -73,13 +78,19 @@ export default function PlayPage() {
       return (await r.json()) as Payload<View>;
     },
     false,
+    () => setCanvasTick((n) => n + 1),
   );
+  const fetchCanvas = useCallback(async (since: number, rev: number) => {
+    const r = await fetch(`/api/games/canvas?code=${code}&since=${since}&rev=${rev}`, { cache: "no-store" });
+    return (await r.json()) as CanvasData;
+  }, [code]);
 
   const [nick, setNick] = useState("");
-  const [icon, setIcon] = useState<(typeof AVATAR_ICONS)[number]>("star");
+  const [icon, setIcon] = useState<string>("angel");
   const [color, setColor] = useState(0);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sentQ, setSentQ] = useState<number | null>(null);
 
   async function post(body: Record<string, unknown>) {
     const r = await fetch("/api/games/play", {
@@ -105,9 +116,13 @@ export default function PlayPage() {
     }
   }
 
-  async function answer(choice: number) {
+  async function answer(choice: number, q: number) {
+    setSentQ(q); // сразу показываем «ответ принят», не дожидаясь сервера
     const r = await post({ action: "answer", choice });
-    if (!r.ok && r.data.error === "late") setMsg(t.late);
+    if (!r.ok && r.data.error === "late") {
+      setSentQ(null);
+      setMsg(t.late);
+    }
     notify("ans");
     refresh();
   }
@@ -117,6 +132,36 @@ export default function PlayPage() {
     notify("ans");
     refresh();
   }
+
+  async function guess(text: string) {
+    const r = await fetch("/api/games/play", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, action: "guess", text }),
+    });
+    const d = (await r.json().catch(() => ({}))) as { result?: "ok" | "wrong" | "late" | "drawer" | "already" };
+    if (d.result === "ok") {
+      notify("ans");
+      refresh();
+    }
+    return d.result ?? "wrong";
+  }
+
+  const sendDraw = useCallback(async (chunks: Chunk[]) => {
+    await post({ action: "draw", chunks });
+    notify("canvas");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, notify]);
+  const undoDraw = useCallback(async () => {
+    await post({ action: "undo" });
+    notify("canvas");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, notify]);
+  const clearDraw = useCallback(async () => {
+    await post({ action: "clear" });
+    notify("canvas");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, notify]);
 
   async function leave() {
     await post({ action: "leave" });
@@ -149,8 +194,8 @@ export default function PlayPage() {
     return wrap(
       <>
         <Link href="/t" className="mb-4 flex items-center gap-1.5 text-[13px] font-semibold text-[#6f6a5c]"><ArrowLeft size={15} />{t.back}</Link>
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{data.room?.type === "mafia" ? t.mafia : t.quiz}</p>
-        <div className="mt-4 flex justify-center"><GameAvatar avatar={`${icon}:${color}`} size={88} /></div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{data.room?.type === "mafia" ? t.mafia : data.room?.type === "draw" ? t.draw : t.quiz}</p>
+        <div className="mt-4 flex justify-center"><GameAvatar avatar={`${icon}:${color}`} size={104} /></div>
 
         <label className="mt-6 block text-[13px] font-bold text-[#5b5a50]">{t.nick}</label>
         <input
@@ -161,10 +206,17 @@ export default function PlayPage() {
         />
 
         <p className="mt-5 text-[13px] font-bold text-[#5b5a50]">{t.pick}</p>
-        <div className="mt-2 grid grid-cols-8 gap-2">
-          {AVATAR_ICONS.map((i) => (
-            <button key={i} type="button" onClick={() => setIcon(i)} className={"flex items-center justify-center rounded-full p-0.5 ring-2 transition-all duration-500 " + (icon === i ? "ring-[#1b2431]" : "ring-transparent")}>
-              <GameAvatar avatar={`${i}:${color}`} size={32} />
+        <div className="mt-2 grid grid-cols-4 gap-2.5">
+          {CHARACTERS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setIcon(c.id)}
+              style={{ touchAction: "manipulation" }}
+              className={"flex flex-col items-center gap-1 rounded-2xl p-1.5 ring-2 transition-all duration-500 " + (icon === c.id ? "bg-white ring-[#1b2431]" : "ring-transparent")}
+            >
+              <GameAvatar avatar={`${c.id}:${color}`} size={58} />
+              <span className="text-[11px] font-bold text-[#5b5a50]">{lang === "ru" ? c.ru : c.de}</span>
             </button>
           ))}
         </div>
@@ -197,8 +249,10 @@ export default function PlayPage() {
         )}
       </div>
       {msg && <p className="mb-3 rounded-xl bg-[#fff4d1] px-3 py-2 text-[13px] font-semibold text-[#7a5600]">{msg}</p>}
-      {v.room.type === "quiz" ? (
-        <QuizView v={v as QuizViewData} now={now} lang={lang} host={false} onAnswer={(c) => { setMsg(""); void answer(c); }} />
+      {v.room.type === "draw" ? (
+        <DrawView v={v as DrawViewData} now={now} lang={lang} host={false} fetchCanvas={fetchCanvas} canvasTick={canvasTick} onGuess={guess} onSend={sendDraw} onUndo={undoDraw} onClear={clearDraw} />
+      ) : v.room.type === "quiz" ? (
+        <QuizView v={v as QuizViewData} now={now} lang={lang} host={false} sentQ={sentQ} onAnswer={(c) => { setMsg(""); void answer(c, (v as QuizViewData).q); }} />
       ) : (
         <MafiaView v={v as MafiaViewData} now={now} lang={lang} host={false} onNight={(id) => void act("night", id)} onVote={(id) => void act("vote", id)} />
       )}

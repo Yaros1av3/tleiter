@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Anchor, Bird, Compass, Crown, Flame, Gem, Heart, Moon, Mountain, Shield, Ship, Sprout, Star, Sun, Trophy, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { CharacterArt } from "@/components/games/Characters";
 import { AVATAR_COLORS, TEAMS, type Lang } from "@/lib/gamesClient";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -13,14 +14,14 @@ const ICONS: Record<string, LucideIcon> = {
 
 export function GameAvatar({ avatar, size = 40, dim = false }: { avatar: string | null; size?: number; dim?: boolean }) {
   const [icon, ci] = (avatar ?? "star:0").split(":");
-  const Icon = ICONS[icon] ?? Star;
   const c = AVATAR_COLORS[Number(ci)] ?? AVATAR_COLORS[0];
+  const Icon = ICONS[icon];
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full transition-opacity duration-700"
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full transition-opacity duration-700"
       style={{ width: size, height: size, background: c.bg, color: c.fg, opacity: dim ? 0.35 : 1 }}
     >
-      <Icon size={Math.round(size * 0.5)} strokeWidth={2.2} />
+      {Icon ? <Icon size={Math.round(size * 0.5)} strokeWidth={2.2} /> : <CharacterArt id={icon} />}
     </span>
   );
 }

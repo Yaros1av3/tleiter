@@ -1,5 +1,6 @@
 "use client";
 
+import GamesHub from "@/components/games/GamesHub";
 import {
   ArrowLeft,
   Bell,
@@ -102,7 +103,7 @@ type FormOption = {
 };
 
 type Draft = { title: string; text: string };
-type Tab = "lessons" | "teens" | "forteens";
+type Tab = "lessons" | "teens" | "forteens" | "games";
 type TeenFilter = "all" | "streak" | "idle";
 
 const NAVY = "#1b2431";
@@ -210,7 +211,7 @@ export default function TeensCabinetUnifiedPage() {
       if (entry) setOpenLesson(entry);
 
       const wanted = params.get("tab");
-      if (wanted === "teens" || wanted === "forteens") setTab(wanted);
+      if (wanted === "teens" || wanted === "forteens" || wanted === "games") setTab(wanted);
     } catch {
       /* без параметров просто открываем уроки */
     }
@@ -1007,6 +1008,7 @@ export default function TeensCabinetUnifiedPage() {
     { id: "lessons", text: t("Уроки", "Unterrichte"), dot: needCount > 0 },
     { id: "teens", text: t("Подростки", "Teens") },
     { id: "forteens", text: t("Для подростков", "Für Teens") },
+    { id: "games", text: t("Игры", "Spiele") },
   ];
 
   return (
@@ -1032,7 +1034,7 @@ export default function TeensCabinetUnifiedPage() {
               key={entry.id}
               type="button"
               onClick={() => setTab(entry.id)}
-              className={`relative h-10 flex-1 rounded-xl px-2 text-[13px] font-bold transition-colors ${
+              className={`relative min-h-[44px] flex-1 rounded-xl px-1 py-1 text-[12px] font-bold leading-tight transition-colors sm:text-[13px] ${
                 tab === entry.id ? "" : "text-[#8a8678]"
               }`}
               style={
@@ -1047,7 +1049,9 @@ export default function TeensCabinetUnifiedPage() {
           ))}
         </div>
 
-        {loading ? (
+        {tab === "games" ? (
+          <GamesHub />
+        ) : loading ? (
           <div className="mt-10 flex justify-center">
             <Loader2 size={22} className="animate-spin text-[#8a8678]" />
           </div>

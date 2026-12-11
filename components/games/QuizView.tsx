@@ -69,6 +69,25 @@ const TX = {
   },
 };
 
+/* Таймер живёт отдельно, чтобы кнопки ответов не перерисовывались каждые 200 мс */
+function QTimer({ q, now, host }: { q: NonNullable<QuizViewData["question"]>; now: () => number; host: boolean }) {
+  useTick(250);
+  const n = now();
+  const left = Math.max(0, Math.ceil((q.endAt - n) / 1000));
+  const pct = Math.max(0, Math.min(100, ((q.endAt - Math.max(n, q.startAt)) / (q.time * 1000)) * 100));
+  return (
+    <>
+      <span className={"flex items-center gap-1.5 font-extrabold " + (host ? "text-4xl" : "text-xl")}>
+        <Clock size={host ? 30 : 18} />
+        {left}
+      </span>
+      <div className="col-span-2 mt-2 h-2 w-full overflow-hidden rounded-full bg-[#ece6d3]" style={{ gridColumn: "1 / -1" }}>
+        <div className="h-full rounded-full bg-[#ffc93c]" style={{ width: `${pct}%`, transition: "width 250ms linear" }} />
+      </div>
+    </>
+  );
+}
+
 export const rank = (players: QuizPlayer[]) => [...players].sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname));
 
 export function teamScores(players: QuizPlayer[], teams: number) {
@@ -84,14 +103,17 @@ export default function QuizView({
   lang,
   host,
   onAnswer,
+  sentQ,
 }: {
   v: QuizViewData;
   now: () => number;
   lang: Lang;
   host: boolean;
   onAnswer?: (choice: number) => void;
+  sentQ?: number | null;
 }) {
-  useTick(200);
+  const preStart = v.phase === "question" && !!v.question && now() < v.question.startAt + 400;
+  useTick(200, preStart);
   const t = TX[lang];
   const big = host ? "text-3xl md:text-5xl" : "text-xl";
 
@@ -118,9 +140,6 @@ export default function QuizView({
     const q = v.question;
     const n = now();
     const toStart = Math.ceil((q.startAt - n) / 1000);
-    const left = Math.max(0, Math.ceil((q.endAt - n) / 1000));
-    const pct = Math.max(0, Math.min(100, ((q.endAt - Math.max(n, q.startAt)) / (q.time * 1000)) * 100));
-
     if (toStart > 0) {
       return (
         <div className="py-16 text-center">
@@ -135,22 +154,16 @@ export default function QuizView({
 
     return (
       <div>
-        <div className="flex items-center justify-between text-[#1b2431]">
+        <div className="grid grid-cols-[1fr_auto] items-center text-[#1b2431]">
           <span className="text-[14px] font-bold uppercase tracking-[0.14em] text-[#9a6b00]">
             {t.question} {v.q + 1} / {v.total}
           </span>
-          <span className={"flex items-center gap-1.5 font-extrabold " + (host ? "text-4xl" : "text-xl")}>
-            <Clock size={host ? 30 : 18} />
-            {left}
-          </span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ece6d3]">
-          <div className="h-full rounded-full bg-[#ffc93c]" style={{ width: `${pct}%`, transition: "width 250ms linear" }} />
+          <QTimer q={q} now={now} host={host} />
         </div>
 
         <h2 className={`mt-5 font-extrabold leading-tight text-[#1b2431] ${big}`}>{q.text}</h2>
 
-        {!host && v.answered ? (
+        {!host && (v.answered || sentQ === v.q) ? (
           <div className="mt-8 rounded-3xl bg-white p-6 text-center ring-1 ring-[#ece6d3]">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#ffc93c] text-[#1b2431]">
               <Check size={28} />
@@ -166,8 +179,8 @@ export default function QuizView({
                 type="button"
                 disabled={host}
                 onClick={() => onAnswer?.(i)}
-                className={"flex items-center gap-3 rounded-2xl px-4 text-left font-bold transition-opacity duration-500 " + (host ? "min-h-[110px] text-2xl md:text-3xl" : "min-h-[64px] text-[17px]")}
-                style={{ background: OPTION_STYLES[i].bg, color: OPTION_STYLES[i].fg }}
+                className={"flex select-none items-center gap-3 rounded-2xl px-4 text-left font-bold " + (host ? "min-h-[110px] text-2xl md:text-3xl" : "min-h-[64px] text-[17px]")}
+                style={{ background: OPTION_STYLES[i].bg, color: OPTION_STYLES[i].fg, touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-[16px] font-extrabold">{"ABCD"[i]}</span>
                 <span className="min-w-0 break-words">{o}</span>
