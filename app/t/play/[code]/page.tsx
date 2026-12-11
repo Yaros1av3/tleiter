@@ -170,7 +170,7 @@ export default function PlayPage() {
   }
 
   const wrap = (children: React.ReactNode) => (
-    <main className="min-h-screen bg-[#faf8f3] px-4 pb-12 pt-5 text-[#1b2431]">
+    <main className="min-h-screen bg-[#faf8f3] px-4 pb-48 pt-5 text-[#1b2431]">
       <div className="mx-auto max-w-md">{children}</div>
     </main>
   );
@@ -195,7 +195,7 @@ export default function PlayPage() {
       <>
         <Link href="/t" className="mb-4 flex items-center gap-1.5 text-[13px] font-semibold text-[#6f6a5c]"><ArrowLeft size={15} />{t.back}</Link>
         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a6b00]">{data.room?.type === "mafia" ? t.mafia : data.room?.type === "draw" ? t.draw : t.quiz}</p>
-        <div className="mt-4 flex justify-center"><GameAvatar avatar={`${icon}:${color}`} size={104} /></div>
+        <div className="mt-4 flex justify-center"><GameAvatar avatar={`${icon}:${color}`} size={76} /></div>
 
         <label className="mt-6 block text-[13px] font-bold text-[#5b5a50]">{t.nick}</label>
         <input
@@ -226,11 +226,13 @@ export default function PlayPage() {
           ))}
         </div>
 
-        {msg && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700">{msg}</p>}
-        <button type="button" onClick={join} disabled={busy} className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#ffc93c] text-[17px] font-extrabold disabled:opacity-50">
-          {busy && <Loader2 size={18} className="animate-spin" />}
-          {t.join}
-        </button>
+        <div className="sticky bottom-[108px] z-30 -mx-4 mt-5 bg-[#faf8f3]/95 px-4 pb-2 pt-3 backdrop-blur">
+          {msg && <p className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700">{msg}</p>}
+          <button type="button" onClick={join} disabled={busy} style={{ touchAction: "manipulation" }} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#ffc93c] text-[17px] font-extrabold shadow-[0_6px_18px_rgba(27,36,49,0.18)] disabled:opacity-50">
+            {busy && <Loader2 size={18} className="animate-spin" />}
+            {t.join}
+          </button>
+        </div>
       </>,
     );
   }
