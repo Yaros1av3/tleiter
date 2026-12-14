@@ -21,10 +21,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 
 import { useToast } from "@/components/ToastProvider";
 import { bcCall } from "@/lib/bcAdminClient";
-import { ACHIEVEMENTS, levelOf } from "@/lib/teensProgress";
+import { ACHIEVEMENTS, computeStats, levelOf } from "@/lib/teensProgress";
 
 export type Stats = {
   total: number;
@@ -190,6 +191,7 @@ export function TeenDetailSheet({
   const [confirmReset, setConfirmReset] = useState<Teen | null>(null);
   const [newPassword, setNewPassword] = useState<{ teen: Teen; password: string } | null>(null);
   const [confirmBlock, setConfirmBlock] = useState<Teen | null>(null);
+  const [restoreN, setRestoreN] = useState(1);
 
   async function load() {
     onChanged();
@@ -247,6 +249,27 @@ export function TeenDetailSheet({
         : t("Доступ открыт.", "Zugang freigegeben."),
     );
 
+    await load();
+  }
+
+  async function doRestore(dates: string[]) {
+    if (dates.length === 0) return;
+    setBusy(true);
+    const { ok } = await bcCall("POST", "/api/teens-attendance", {
+      restore: true,
+      participant_id: teen.id,
+      dates,
+      service: teen.service,
+    });
+    setBusy(false);
+
+    if (!ok) {
+      toast.error(t("Не удалось восстановить серию.", "Serie konnte nicht wiederhergestellt werden."));
+      return;
+    }
+
+    toast.success(t("Серия восстановлена.", "Serie wiederhergestellt."));
+    setRestoreN(1);
     await load();
   }
 
@@ -319,6 +342,10 @@ export function TeenDetailSheet({
             onBlock={() => setConfirmBlock(teen)}
             onAward={() => setAwardFor(teen)}
             onDeleteAward={deleteAward}
+            restoreN={restoreN}
+            setRestoreN={setRestoreN}
+            onRestore={doRestore}
+            busy={busy}
           />
         </div>
       </div>
@@ -602,6 +629,10 @@ function DetailBody({
   onBlock,
   onAward,
   onDeleteAward,
+  restoreN,
+  setRestoreN,
+  onRestore,
+  busy,
 }: {
   teen: Teen;
   isRu: boolean;
@@ -613,6 +644,10 @@ function DetailBody({
   onBlock: () => void;
   onAward: () => void;
   onDeleteAward: (id: number) => void;
+  restoreN: number;
+  setRestoreN: (n: number) => void;
+  onRestore: (dates: string[]) => void;
+  busy: boolean;
 }) {
   const t = (ru: string, de: string) => (isRu ? ru : de);
   const lvl = levelOf(teen.stats.xp);
@@ -620,6 +655,10 @@ function DetailBody({
 
   const attendedSet = new Set(teen.attended);
   const recent = teen.lessonDates.slice(-12);
+  const missed = teen.lessonDates.filter((d) => d <= today && !attendedSet.has(d)).slice(-12).reverse();
+  const nRestore = Math.min(Math.max(1, restoreN), Math.max(1, missed.length));
+  const restoreDates = missed.slice(0, nRestore);
+  const afterStats = computeStats([...teen.attended, ...restoreDates], teen.lessonDates, today);
   const doneCount = ACHIEVEMENTS.filter((a) => a.done(teen.stats)).length;
 
   const d = daysSince(teen.last_login_at);
@@ -767,6 +806,69 @@ function DetailBody({
             </p>
           )}
         </div>
+
+        {/* восстановить серию */}
+        {missed.length > 0 && (
+          <div className="rounded-2xl border border-[#e9e3d3] bg-[#FAF8F3] p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <RotateCcw size={15} />
+              {t("Восстановить серию", "Serie wiederherstellen")}
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-neutral-500">
+              {t(
+                "Засчитать подростку последние пропущенные уроки как «был». Они появятся в его посещаемости.",
+                "Die letzten verpassten Unterrichte als „anwesend“ zählen. Sie erscheinen in der Anwesenheit.",
+              )}
+            </p>
+
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-[13px] font-semibold">{t("Сколько уроков засчитать", "Wie viele Unterrichte")}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRestoreN(Math.max(1, nRestore - 1))}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 bg-white"
+                  aria-label="-"
+                >
+                  <Minus size={16} />
+                </button>
+                <span className="w-8 text-center text-lg font-bold">{nRestore}</span>
+                <button
+                  type="button"
+                  onClick={() => setRestoreN(Math.min(missed.length, nRestore + 1))}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-300 bg-white"
+                  aria-label="+"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {restoreDates.map((date) => (
+                <span key={date} className="rounded-lg bg-white px-2 py-1 text-[11px] font-semibold ring-1 ring-[#e9e3d3]">
+                  {shortDate(date, isRu)}
+                </span>
+              ))}
+            </div>
+
+            <p className="mt-3 text-[13px]">
+              {t("Серия", "Serie")}: <b>{teen.stats.streak}</b> → <b>{afterStats.streak}</b>
+            </p>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t(`Засчитать уроков: ${nRestore}?`, `Unterrichte zählen: ${nRestore}?`))) onRestore(restoreDates);
+              }}
+              className="mt-3 flex h-12 w-full items-center justify-center rounded-2xl text-[14px] font-bold disabled:opacity-50"
+              style={{ background: NAVY, color: YELLOW }}
+            >
+              {t("Засчитать как «был»", "Als „anwesend“ zählen")}
+            </button>
+          </div>
+        )}
 
         {/* achievements */}
         <div>

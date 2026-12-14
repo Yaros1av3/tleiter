@@ -163,7 +163,48 @@ export async function POST(req: Request) {
     participant_ids?: number[];
     present?: boolean;
     none?: boolean;
+    restore?: boolean;
+    participant_id?: number;
+    dates?: string[];
+    service?: string;
   } | null;
+
+  /* восстановление серии: засчитать подростку выбранные пропущенные уроки как «был» */
+  if (body?.restore) {
+    const pid = Number(body.participant_id);
+    const dates = Array.from(new Set((body.dates ?? []).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))).slice(0, 30);
+    const today = berlinToday();
+    const useDates = dates.filter((d) => d <= today);
+
+    if (!pid || useDates.length === 0) return NextResponse.json({ error: "bad" }, { status: 400 });
+
+    const sbR = getSupabaseAdmin();
+    const { data: person } = await sbR.from("bc_participants").select("id").eq("id", pid).eq("is_guest", false).maybeSingle();
+    if (!person) return NextResponse.json({ error: "notfound" }, { status: 404 });
+
+    const { data: lessonRows } = await sbR
+      .from("schedule_entries")
+      .select("id, schedule_date, service_time")
+      .eq("entry_type", "lesson")
+      .in("schedule_date", useDates);
+
+    const wanted = String(body.service ?? "");
+    const ids = (lessonRows ?? [])
+      .filter((l) => !wanted || String(l.service_time ?? "").slice(0, 5) === wanted)
+      .map((l) => Number(l.id));
+
+    if (ids.length === 0) return NextResponse.json({ error: "notfound" }, { status: 404 });
+
+    const { error } = await sbR.from("lesson_attendance").upsert(
+      ids.map((id) => ({ schedule_entry_id: id, participant_id: pid, marked_by: staff.userId })),
+      { onConflict: "schedule_entry_id,participant_id", ignoreDuplicates: true },
+    );
+    if (error) {
+      console.error("restore upsert:", error.message);
+      return NextResponse.json({ error: "db" }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, count: ids.length });
+  }
 
   /* «никто не пришёл» / отмена этой отметки */
   if (body && typeof body.none === "boolean" && Number(body.entry_id)) {
