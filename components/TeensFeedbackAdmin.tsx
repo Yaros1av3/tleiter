@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bug, Check, HelpCircle, Lightbulb, MessageSquare, RotateCcw, Trash2, X } from "lucide-react";
+import { Bug, Check, HelpCircle, Lightbulb, Loader2, Megaphone, MessageSquare, RotateCcw, Send, Trash2, X } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/components/LanguageProvider";
+import { bcCall } from "@/lib/bcAdminClient";
 
 type Kind = "idea" | "bug" | "question";
 
@@ -14,6 +15,7 @@ type Row = {
   last_name: string;
   kind: Kind;
   message: string;
+  reply: string | null;
   status: "new" | "done";
   created_at: string;
 };
@@ -30,11 +32,49 @@ export default function TeensFeedbackAdmin() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"new" | "done">("new");
   const [failed, setFailed] = useState(false);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [sendingId, setSendingId] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [bOpen, setBOpen] = useState(false);
+  const [bTitle, setBTitle] = useState("");
+  const [bBody, setBBody] = useState("");
+  const [bBusy, setBBusy] = useState(false);
+
+  async function sendReply(row: Row) {
+    const text = (drafts[row.id] ?? "").trim();
+    if (!text) return;
+    setSendingId(row.id);
+    const { ok } = await bcCall("POST", "/api/teens-reply", { id: row.id, reply: text });
+    setSendingId(null);
+    if (!ok) {
+      setNote(t("Не удалось отправить ответ.", "Antwort konnte nicht gesendet werden."));
+      return;
+    }
+    setNote(t("Ответ отправлен, подросток получит уведомление.", "Antwort gesendet, der Teen bekommt eine Benachrichtigung."));
+    setDrafts((d) => ({ ...d, [row.id]: "" }));
+    setRows((list) => list.map((r) => (r.id === row.id ? { ...r, reply: text, status: "done" } : r)));
+  }
+
+  async function sendBroadcast() {
+    if (!bTitle.trim() || !bBody.trim()) return;
+    if (!window.confirm(t("Отправить всем подросткам с кабинетом?", "An alle Teens mit Konto senden?"))) return;
+    setBBusy(true);
+    const { ok, data } = await bcCall<{ pushed?: number }>("POST", "/api/teens-broadcast", { title: bTitle, body: bBody });
+    setBBusy(false);
+    if (!ok) {
+      setNote(t("Не удалось отправить рассылку.", "Rundnachricht konnte nicht gesendet werden."));
+      return;
+    }
+    setNote(t(`Рассылка отправлена. Уведомлений: ${data?.pushed ?? 0}.`, `Gesendet. Benachrichtigungen: ${data?.pushed ?? 0}.`));
+    setBTitle("");
+    setBBody("");
+    setBOpen(false);
+  }
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from("teen_feedback")
-      .select("id, first_name, last_name, kind, message, status, created_at")
+      .select("id, first_name, last_name, kind, message, reply, status, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
 
@@ -105,6 +145,47 @@ export default function TeensFeedbackAdmin() {
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setBOpen(!bOpen)}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1B2431] text-[14px] font-bold text-[#FFC93C]"
+            >
+              <Megaphone size={16} />
+              {t("Написать всем подросткам", "An alle Teens schreiben")}
+            </button>
+
+            {bOpen && (
+              <div className="mt-3 rounded-2xl bg-neutral-50 p-4">
+                <input
+                  value={bTitle}
+                  onChange={(e) => setBTitle(e.target.value.slice(0, 80))}
+                  placeholder={t("Заголовок", "Titel")}
+                  className="h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-[15px] outline-none focus:border-neutral-900"
+                />
+                <textarea
+                  value={bBody}
+                  onChange={(e) => setBBody(e.target.value.slice(0, 1500))}
+                  rows={4}
+                  placeholder={t("Текст сообщения", "Nachricht")}
+                  className="mt-2 w-full resize-none rounded-xl border border-neutral-200 bg-white p-3 text-[15px] outline-none focus:border-neutral-900"
+                />
+                <p className="mt-1 text-[11px] text-neutral-400">
+                  {t("Придёт всем подросткам с кабинетом: уведомлением и записью в кабинете.", "Geht an alle Teens mit Konto: als Benachrichtigung und im Konto.")}
+                </p>
+                <button
+                  type="button"
+                  disabled={bBusy || !bTitle.trim() || !bBody.trim()}
+                  onClick={sendBroadcast}
+                  className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FFC93C] text-[14px] font-bold text-[#1B2431] disabled:opacity-40"
+                >
+                  {bBusy ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+                  {t("Отправить", "Senden")}
+                </button>
+              </div>
+            )}
+
+            {note && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-[13px] font-semibold text-emerald-800">{note}</p>}
+
             <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-neutral-100 p-1">
               {(
                 [
@@ -150,6 +231,32 @@ export default function TeensFeedbackAdmin() {
                       {row.first_name} {row.last_name}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-[14px] leading-[1.5] text-neutral-700">{row.message}</p>
+
+                    {row.reply && (
+                      <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-emerald-200">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">{t("Твой ответ", "Eure Antwort")}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-[14px] leading-[1.5]">{row.reply}</p>
+                      </div>
+                    )}
+
+                    <div className="mt-3">
+                      <textarea
+                        value={drafts[row.id] ?? ""}
+                        onChange={(e) => setDrafts((d) => ({ ...d, [row.id]: e.target.value.slice(0, 1500) }))}
+                        rows={2}
+                        placeholder={row.reply ? t("Написать ещё ответ…", "Noch eine Antwort …") : t("Ответить подростку…", "Dem Teen antworten …")}
+                        className="w-full resize-none rounded-xl border border-neutral-200 bg-white p-3 text-[14px] outline-none focus:border-neutral-900"
+                      />
+                      <button
+                        type="button"
+                        disabled={sendingId === row.id || !(drafts[row.id] ?? "").trim()}
+                        onClick={() => sendReply(row)}
+                        className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#FFC93C] text-[13px] font-bold text-[#1B2431] disabled:opacity-40"
+                      >
+                        {sendingId === row.id ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}
+                        {t("Ответить", "Antworten")}
+                      </button>
+                    </div>
 
                     <div className="mt-3 flex gap-2">
                       {row.status === "new" ? (
