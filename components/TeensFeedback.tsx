@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Bug, Check, ChevronRight, HelpCircle, Lightbulb, Loader2, MessageSquare, X } from "lucide-react";
 
 import TeensHint from "@/components/TeensHint";
+import { useTeenInbox } from "@/lib/useTeenInbox";
 
 type Lang = "de" | "ru";
 type Kind = "idea" | "bug" | "question";
@@ -29,6 +31,8 @@ const TX = {
     errEmpty: "Schreib bitte ein paar Worte.",
     errRate: "Du hast schon ein paar Nachrichten geschickt. Versuch es später nochmal.",
     errOther: "Das hat nicht geklappt. Bitte versuche es nochmal.",
+    newMsg: "Neue Nachricht vom Team",
+    newMsgSub: "Tippe, um sie zu lesen.",
     tabWrite: "Schreiben",
     tabInbox: "Vom Team",
     emptyInbox: "Noch keine Antworten oder Neuigkeiten.",
@@ -57,6 +61,8 @@ const TX = {
     errEmpty: "Напиши хотя бы пару слов.",
     errRate: "Ты уже отправил несколько сообщений. Попробуй позже.",
     errOther: "Не получилось. Попробуй ещё раз.",
+    newMsg: "Новое сообщение от команды",
+    newMsgSub: "Нажми, чтобы прочитать.",
     tabWrite: "Написать",
     tabInbox: "От команды",
     emptyInbox: "Пока нет ответов и новостей.",
@@ -67,8 +73,6 @@ const TX = {
   },
 } as const;
 
-type Mine = { id: number; kind: Kind; message: string; created_at: string; reply: string | null; replied_at: string | null; reply_seen: boolean };
-type News = { id: number; title: string; body: string; created_at: string };
 
 const ICONS = { idea: Lightbulb, bug: Bug, question: HelpCircle } as const;
 
@@ -81,48 +85,11 @@ export default function TeensFeedback({ lang }: { lang: Lang }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"write" | "inbox">("write");
-  const [mine, setMine] = useState<Mine[]>([]);
-  const [news, setNews] = useState<News[]>([]);
-  const [seenNews, setSeenNews] = useState(0);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await fetch("/api/t/feedback", { cache: "no-store" });
-      if (!r.ok) return;
-      const d = (await r.json()) as { mine?: Mine[]; news?: News[] };
-      setMine(d.mine ?? []);
-      setNews(d.news ?? []);
-    } catch {
-      /* нет сети: просто без бейджа */
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      setSeenNews(Number(localStorage.getItem("teens-news-seen") || 0));
-    } catch {
-      /* ignore */
-    }
-    void load();
-  }, [load]);
-
-  const unread = mine.filter((m) => m.reply && !m.reply_seen).length + news.filter((n) => n.id > seenNews).length;
+  const { mine, news, unread, markSeen } = useTeenInbox();
 
   async function openInbox() {
     setTab("inbox");
-    await load();
-    const top = news.reduce((a, n) => Math.max(a, n.id), 0);
-    try {
-      localStorage.setItem("teens-news-seen", String(top));
-    } catch {
-      /* ignore */
-    }
-    setSeenNews((v) => Math.max(v, top));
-    void fetch("/api/t/feedback", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seen: true }),
-    });
+    await markSeen();
   }
 
   const stamp = (iso: string) =>
@@ -212,7 +179,7 @@ export default function TeensFeedback({ lang }: { lang: Lang }) {
           setOpen(true);
           if (unread > 0) void openInbox();
         }}
-        className="tp-up mt-4 flex w-full items-center gap-3 rounded-[22px] border border-[#e9e3d3] bg-white p-4 text-left active:scale-[0.99]"
+        className={"tp-up mt-4 flex w-full items-center gap-3 rounded-[22px] border bg-white p-4 text-left active:scale-[0.99] " + (unread > 0 ? "border-red-400 ring-2 ring-red-200" : "border-[#e9e3d3]")}
         style={{ animationDelay: "160ms" }}
       >
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fff4d1] text-[#9a6b00]">
@@ -224,18 +191,19 @@ export default function TeensFeedback({ lang }: { lang: Lang }) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-extrabold leading-tight">{t.cardTitle}</span>
-          <span className="mt-0.5 block text-[12px] leading-4 text-[#8a8678]">{t.cardSub}</span>
+          <span className="block text-[15px] font-extrabold leading-tight">{unread > 0 ? t.newMsg : t.cardTitle}</span>
+          <span className="mt-0.5 block text-[12px] leading-4 text-[#8a8678]">{unread > 0 ? t.newMsgSub : t.cardSub}</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-[#c4b377]" />
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40 sm:items-center" onClick={close}>
+      {open && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/45 sm:items-center" onClick={close}>
           <div
-            className="tp-drop max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-t-[28px] bg-[#faf8f3] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#1b2431] sm:rounded-[28px]"
+            className="tp-drop flex h-[90dvh] max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-[28px] bg-[#faf8f3] text-[#1b2431] sm:h-[80dvh] sm:rounded-[28px]"
             onClick={(event) => event.stopPropagation()}
           >
+           <div className="shrink-0 px-5 pb-3 pt-5">
             <div className="flex items-center justify-between">
               <h2 className="text-[19px] font-extrabold tracking-[-0.02em]">{t.sheetTitle}</h2>
               <button
@@ -267,7 +235,12 @@ export default function TeensFeedback({ lang }: { lang: Lang }) {
                 </button>
               ))}
             </div>
+           </div>
 
+           <div
+             className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1"
+             style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain" }}
+           >
             {tab === "inbox" ? (
               <div className="mt-4 space-y-3">
                 {feed.length === 0 && <p className="py-8 text-center text-[14px] text-[#8a8678]">{t.emptyInbox}</p>}
@@ -353,8 +326,10 @@ export default function TeensFeedback({ lang }: { lang: Lang }) {
                 </button>
               </>
             )}
+           </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

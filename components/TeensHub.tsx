@@ -35,6 +35,7 @@ import { shortTitle } from "@/lib/shortTitle";
 import TeensAuth from "@/components/TeensAuth";
 import TeensHint, { resetHints } from "@/components/TeensHint";
 import TeensFeedback from "@/components/TeensFeedback";
+import { useTeenInbox } from "@/lib/useTeenInbox";
 import {
   AchievementsCard,
   AwardsCard,
@@ -304,6 +305,7 @@ export default function TeensHub() {
   // undefined — ещё грузим, participant null — не вошёл
   const [me, setMe] = useState<MeInfo | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("home");
+  const inbox = useTeenInbox();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rsvpError, setRsvpError] = useState(false);
   const [absenceFor, setAbsenceFor] = useState<number | null>(null);
@@ -1412,10 +1414,15 @@ export default function TeensHub() {
             onClick={() => setTab("me")}
             className={`flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-bold ${tab === "me" ? "text-[#1b2431]" : "text-[#a8a393]"}`}
           >
-            <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${tab === "me" ? "bg-[#ffc93c]" : ""}`}>
-              <User className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            <span className={`relative flex h-7 w-12 items-center justify-center rounded-full transition ${tab === "me" ? "bg-[#ffc93c]" : inbox.unread > 0 ? "bg-red-50" : ""}`}>
+              <User className={`h-[18px] w-[18px] ${inbox.unread > 0 && tab !== "me" ? "text-red-500" : ""}`} strokeWidth={2.1} />
+              {inbox.unread > 0 && (
+                <span className="absolute -right-0.5 -top-1 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  {inbox.unread}
+                </span>
+              )}
             </span>
-            {t.tabMe}
+            <span className={inbox.unread > 0 && tab !== "me" ? "text-red-500" : ""}>{t.tabMe}</span>
           </button>
         </div>
       </nav>
