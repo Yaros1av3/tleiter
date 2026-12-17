@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
+import SoundToggle from "@/components/games/SoundToggle";
 import DrawView, { type CanvasData, type Chunk, type DrawViewData } from "@/components/games/DrawView";
 import MafiaView, { type MafiaViewData } from "@/components/games/MafiaView";
 import QuizView, { type QuizViewData } from "@/components/games/QuizView";
@@ -244,6 +245,7 @@ export default function PlayPage() {
     <>
       <div className="mb-3 flex items-center justify-between">
         <Link href="/t" className="flex items-center gap-1.5 text-[13px] font-semibold text-[#6f6a5c]"><ArrowLeft size={15} />{t.back}</Link>
+        <SoundToggle lang={lang} compact />
         {v.phase === "lobby" ? (
           <button type="button" onClick={leave} className="text-[13px] font-semibold text-[#6f6a5c]">{t.leave}</button>
         ) : (

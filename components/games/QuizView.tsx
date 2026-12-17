@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import { Check, Clock, X } from "lucide-react";
 
 import { OPTION_STYLES, TEAMS, useTick, type Lang } from "@/lib/gamesClient";
+import { music, sfxs, useSoundVersion } from "@/lib/gameSound";
 import { GameAvatar, PlayerChip, Podium, TeamBadge } from "@/components/games/GameParts";
 
 export type QuizPlayer = { id: number; nickname: string; avatar: string | null; team: number | null; score: number };
@@ -112,6 +114,39 @@ export default function QuizView({
   onAnswer?: (choice: number) => void;
   sentQ?: number | null;
 }) {
+  const soundV = useSoundVersion();
+  const qStart = v.question?.startAt ?? 0;
+  const qEnd = v.question?.endAt ?? 0;
+  const myRight = v.phase === "reveal" && v.myChoice !== undefined && v.myChoice === v.correct;
+  const myAnswered = v.phase === "reveal" && v.myChoice !== undefined && v.myChoice >= 0;
+
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (host) {
+      if (v.phase === "question" && qStart) {
+        const wait = qStart - now();
+        [3, 2, 1].forEach((n) => {
+          const at = wait - n * 1000;
+          if (at > -100) timers.push(setTimeout(() => sfxs.beep(false), Math.max(0, at)));
+        });
+        timers.push(setTimeout(() => music.play("question", () => (now() - qStart) / Math.max(1, qEnd - qStart)), Math.max(0, wait)));
+      } else if (v.phase === "reveal") {
+        music.stop();
+        sfxs.reveal();
+      } else if (v.phase === "podium") {
+        music.stop();
+        sfxs.fanfare();
+      }
+    } else if (v.phase === "reveal") {
+      if (myRight) sfxs.correct();
+      else if (myAnswered) sfxs.wrong();
+    } else if (v.phase === "podium") {
+      sfxs.fanfare();
+    }
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.q, host, soundV]);
+
   const preStart = v.phase === "question" && !!v.question && now() < v.question.startAt + 400;
   useTick(200, preStart);
   const t = TX[lang];
@@ -178,7 +213,10 @@ export default function QuizView({
                 key={i}
                 type="button"
                 disabled={host}
-                onClick={() => onAnswer?.(i)}
+                onClick={() => {
+                  sfxs.tap();
+                  onAnswer?.(i);
+                }}
                 className={"flex select-none items-center gap-3 rounded-2xl px-4 text-left font-bold " + (host ? "min-h-[110px] text-2xl md:text-3xl" : "min-h-[64px] text-[17px]")}
                 style={{ background: OPTION_STYLES[i].bg, color: OPTION_STYLES[i].fg, touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
               >

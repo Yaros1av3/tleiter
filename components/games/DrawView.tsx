@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clock, Eraser, Send, Trash2, Undo2 } from "lucide-react";
 
+import { music, sfxs, useSoundVersion } from "@/lib/gameSound";
+
 import { COLORS_DRAW, WIDTHS_DRAW, useTick, type Lang } from "@/lib/gamesClient";
 import { GameAvatar, PlayerChip, Podium } from "@/components/games/GameParts";
 import { rank, type QuizPlayer } from "@/components/games/QuizView";
@@ -391,6 +393,27 @@ export default function DrawView({
   const [text, setText] = useState("");
   const [fb, setFb] = useState<"" | "wrong" | "right">("");
   const solvedIds = new Set((v.solved ?? []).map((s) => s.id));
+  const soundV = useSoundVersion();
+  const tStart = v.time?.startAt ?? 0;
+  const tEnd = v.time?.endAt ?? 0;
+
+  useEffect(() => {
+    if (!host) return undefined;
+    if (v.phase === "draw" && tStart) {
+      const wait = Math.max(0, tStart - now());
+      const id = setTimeout(() => music.play("draw", () => (now() - tStart) / Math.max(1, tEnd - tStart)), wait);
+      return () => clearTimeout(id);
+    }
+    if (v.phase === "reveal") {
+      music.stop();
+      sfxs.reveal();
+    } else if (v.phase === "podium") {
+      music.stop();
+      sfxs.fanfare();
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, host, soundV]);
 
   if (v.phase === "lobby") {
     if (host) return null;
@@ -436,8 +459,13 @@ export default function DrawView({
     const val = text.trim();
     if (!val || !onGuess) return;
     const r = await onGuess(val);
-    if (r === "ok") setFb("right");
-    else if (r === "wrong") setFb("wrong");
+    if (r === "ok") {
+      setFb("right");
+      sfxs.correct();
+    } else if (r === "wrong") {
+      setFb("wrong");
+      sfxs.wrong();
+    }
     setText("");
   }
 

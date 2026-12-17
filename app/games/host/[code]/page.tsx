@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Loader2, Play, SkipForward, Users, X } from "lucide-react";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import MafiaView, { type MafiaViewData } from "@/components/games/MafiaView";
+import SoundToggle from "@/components/games/SoundToggle";
+import { music, useSoundVersion } from "@/lib/gameSound";
 import DrawView, { type CanvasData, type DrawViewData } from "@/components/games/DrawView";
 import QuizView, { type QuizViewData } from "@/components/games/QuizView";
 import { PlayerChip } from "@/components/games/GameParts";
@@ -46,6 +48,16 @@ export default function HostGamePage() {
   }
 
   const v = data?.view;
+  const soundV = useSoundVersion();
+  const hostPhase = v?.phase;
+  const hostType = v?.room?.type;
+
+  /* музыка в лобби у ведущего; в самих играх музыку ведут их экраны */
+  useEffect(() => {
+    if (hostPhase === "lobby") music.play("lobby");
+    else if (hostType === "mafia") music.stop();
+  }, [hostPhase, hostType, soundV]);
+  useEffect(() => () => music.stop(), []);
 
   if (!data) {
     return (
@@ -103,6 +115,7 @@ export default function HostGamePage() {
 
   const finished = phase === "podium" || phase === "over";
 
+
   return (
     <main className="min-h-screen bg-[#faf8f3] px-4 pb-52 pt-5 md:pb-32 text-[#1b2431]">
       <div className="mx-auto max-w-5xl">
@@ -111,7 +124,10 @@ export default function HostGamePage() {
             <ArrowLeft size={15} />
             {t("К играм", "Zu den Spielen")}
           </Link>
-          <span className="rounded-full bg-[#1b2431] px-4 py-1.5 text-[14px] font-extrabold tracking-[0.12em] text-[#ffc93c]">{v.room.code}</span>
+          <div className="flex items-center gap-2">
+            <SoundToggle lang={lang} />
+            <span className="rounded-full bg-[#1b2431] px-4 py-1.5 text-[14px] font-extrabold tracking-[0.12em] text-[#ffc93c]">{v.room.code}</span>
+          </div>
         </div>
 
         {phase === "lobby" ? (
