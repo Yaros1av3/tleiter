@@ -1071,9 +1071,10 @@ export default function Home() {
             <TodayCard
               isRu={isRu}
               firstName={myService.me?.name.split(" ")[0] ?? null}
-              nextDate={(myNextService ?? (reminder.exempt ? null : nearestServices[0]))?.schedule_date ?? null}
-              nextTime={(myNextService ?? (reminder.exempt ? null : nearestServices[0]))?.service_time ?? null}
+              nextDate={myNextService?.schedule_date ?? null}
+              nextTime={myNextService?.service_time ?? null}
               iServe={!!myNextService}
+              notInPlan={!myNextService && !reminder.exempt}
             >
             <div className="mb-2.5 mt-4 flex items-end justify-between gap-4 px-1">
               <h2 className="text-[13px] font-bold uppercase tracking-[0.1em] text-neutral-500">

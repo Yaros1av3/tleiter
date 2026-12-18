@@ -54,6 +54,7 @@ export default function TodayCard({
   nextDate,
   nextTime,
   iServe,
+  notInPlan,
   children,
 }: {
   isRu: boolean;
@@ -61,6 +62,7 @@ export default function TodayCard({
   nextDate: string | null; // YYYY-MM-DD
   nextTime?: string | null;
   iServe: boolean;
+  notInPlan?: boolean;
   children?: React.ReactNode;
 }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -103,7 +105,11 @@ export default function TodayCard({
 
   const sub = when
     ? `${iServe ? (isRu ? "Ты служишь" : "Du dienst") : isRu ? "Ближайшее служение" : "Nächster Dienst"}: ${when}`
-    : null;
+    : notInPlan
+      ? isRu
+        ? "Пока ты не стоишь в плане служений"
+        : "Du bist aktuell nicht im Dienstplan eingeteilt"
+      : null;
 
   return (
     <section className="mt-4" aria-label={isRu ? "Сегодня" : "Heute"}>
